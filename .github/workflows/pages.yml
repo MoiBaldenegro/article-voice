@@ -6,6 +6,7 @@ on:
     paths:
       - docs/04-diseno/ui/landing/**
       - scripts/build-landing.sh
+      - test/landing/**
       - .github/workflows/pages.yml
   workflow_dispatch:
 
@@ -22,12 +23,20 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
-      - run: sh scripts/build-landing.sh _site
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:landing
       - uses: actions/configure-pages@v6
       # Los artefactos de intentos anteriores siguen en la misma corrida: si se
       # re-ejecuta, deploy-pages encontraría dos «github-pages» y fallaría.
@@ -40,3 +49,12 @@ jobs:
         uses: actions/deploy-pages@v5
         with:
           artifact_name: github-pages-${{ github.run_attempt }}
+      - name: Verificar la landing publicada
+        run: pnpm test:landing
+        env:
+          LANDING_URL: ${{ steps.deployment.outputs.page_url }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: landing-playwright-${{ github.run_attempt }}
+          path: test-results/

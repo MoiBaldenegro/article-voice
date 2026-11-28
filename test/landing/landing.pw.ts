@@ -3,17 +3,20 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
 const root = resolve(import.meta.dirname, '../..');
 const site = resolve(root, '_site');
-const url = pathToFileURL(resolve(site, 'index.html')).href;
+const deployedUrl = process.env.LANDING_URL;
+const url = deployedUrl || pathToFileURL(resolve(site, 'index.html')).href;
 
 test.beforeAll(() => {
-  execFileSync('sh', ['scripts/build-landing.sh', site], { cwd: root });
+  if (!deployedUrl) execFileSync('sh', ['scripts/build-landing.sh', '_site'], { cwd: root });
 });
 
 test('el audio de la demo pesa menos de 2 MB y tiene una frase por archivo', () => {
+  test.skip(Boolean(deployedUrl), 'Verifica los archivos del artefacto local');
   const dir = resolve(site, 'audio');
   const oggs = readdirSync(dir).filter((f) => f.endsWith('.ogg'));
   const bytes = oggs.reduce((n, f) => n + statSync(resolve(dir, f)).size, 0);
@@ -101,6 +104,96 @@ test('si el audio no carga, la demo lo indica y cae a web-speech', async ({ page
 test('el snippet de instalación apunta al paquete publicado en npm', async ({ page }) => {
   await page.goto(url);
   const code = await page.locator('#snippet-code').innerText();
-  expect(code).toContain('article-voice@0.1/dist/index.js');
-  expect(code).not.toContain('dist/cdn');
+  expect(code).toContain('https://cdn.jsdelivr.net/npm/article-voice@0.1.0/dist/index.js');
+  await expect(page.getByRole('heading', { name: 'Empieza en 1 minuto' })).toBeVisible();
+});
+
+for (const width of [320, 360, 390, 768, 1280]) {
+  test.describe(`viewport de ${width} px`, () => {
+    const mobile = width <= 768;
+    test.use({ viewport: { width, height: 844 }, isMobile: mobile, hasTouch: mobile });
+
+    test('sin desbordamiento horizontal ni zoom automático', async ({ page }, testInfo) => {
+      await page.goto(url);
+      await page.getByRole('heading', { name: 'Empieza en 1 minuto' }).waitFor();
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      await page.screenshot({ path: testInfo.outputPath(`landing-${width}.png`), fullPage: true });
+
+      const layout = await page.evaluate(() => ({
+        client: document.documentElement.clientWidth,
+        scroll: document.documentElement.scrollWidth,
+        body: document.body.scrollWidth,
+        scale: window.visualViewport?.scale,
+        text: Number.parseFloat(getComputedStyle(document.body).fontSize),
+      }));
+      expect(layout).toMatchObject({ client: width, scroll: width, body: width, scale: 1 });
+      expect(layout.text).toBeGreaterThanOrEqual(16);
+      await expect(page.locator('.engines tbody tr').first()).toHaveCSS(
+        'display',
+        mobile ? 'grid' : 'table-row',
+      );
+      await expect(page.locator('.cell-label').first()).toHaveCSS(
+        'display',
+        mobile ? 'block' : 'none',
+      );
+      if (mobile && width <= 390) {
+        const snippet = page.locator('#snippet-code');
+        await expect(snippet).toHaveCSS('overflow-x', 'auto');
+        expect(await snippet.evaluate((pre) => pre.scrollWidth)).toBeGreaterThan(
+          await snippet.evaluate((pre) => pre.clientWidth),
+        );
+      }
+      await page.getByRole('button', { name: 'Confirmar descarga' }).click();
+      const targets = await page.locator('button:visible, .btn:visible').evaluateAll((buttons) =>
+        buttons.map((button) => {
+          const { width, height } = button.getBoundingClientRect();
+          return {
+            name: button.getAttribute('aria-label') || button.textContent?.trim(),
+            width,
+            height,
+          };
+        }),
+      );
+      expect(targets.filter(({ width, height }) => width < 44 || height < 44)).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    });
+  });
+}
+
+test('los ejemplos tienen enlaces y se pueden recorrer con el teclado', async ({ page }) => {
+  await page.goto(url);
+  const html = page.getByRole('tab', { name: 'HTML' });
+  await expect(page.getByRole('tabpanel', { name: 'HTML' }).getByRole('link')).toHaveAttribute(
+    'href',
+    /\/examples\/html$/,
+  );
+  await html.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('tab', { name: 'Astro' })).toBeFocused();
+  await expect(page.getByRole('tabpanel', { name: 'Astro' }).getByRole('link')).toHaveAttribute(
+    'href',
+    /\/examples\/astro$/,
+  );
+  await page.keyboard.press('End');
+  await expect(page.getByRole('tab', { name: 'React' })).toBeFocused();
+  await expect(page.getByRole('tabpanel', { name: 'React' }).getByRole('link')).toHaveAttribute(
+    'href',
+    /\/examples\/react$/,
+  );
+});
+
+test('contraste WCAG AA, foco visible y movimiento reducido', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(url);
+  const brand = page.getByRole('link', { name: 'article-voice, inicio' });
+  await page.keyboard.press('Tab');
+  await expect(brand).toBeFocused();
+  await expect(brand).toHaveCSS('outline-style', 'solid');
+  await expect(page.locator('html')).toHaveCSS('scroll-behavior', 'auto');
+  await expect(page.locator('.av-play')).toHaveCSS('transition-duration', '0s');
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  expect(violations).toEqual([]);
 });

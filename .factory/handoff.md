@@ -1,6 +1,5 @@
 # Handoff
 
-- #54 (CI en rojo: Landing/GitHub Pages): `deploy-pages` falló con «Multiple artifacts named "github-pages"… count is 2». El workflow solo sube un artefacto, así que el segundo vino de un intento anterior de la misma corrida (re-run): los artefactos de intentos previos siguen visibles.
-  - Fix en `.github/workflows/pages.yml`: artefacto `github-pages-${{ github.run_attempt }}` en `upload-pages-artifact` y el mismo `artifact_name` en `deploy-pages`. No se saltó ni desactivó ningún paso.
-  - Verificado: Prettier OK en el workflow. No se pudo correr en Actions desde aquí (sin actionlint ni gh).
-- Siguiente paso concreto: tras publicar, confirmar que la corrida «Landing (GitHub Pages)» de main queda en verde; si vuelve a fallar en el primer intento, revisar si otro job/workflow sube `github-pages`. Pendiente aparte: #52 (landing móvil).
+- #55 implementado. La landing conserva el tema oscuro y Geist, ajusta la demo y el código al ancho disponible, y presenta la tabla como tarjetas apiladas hasta 780 px. Incluye guía rápida npm/pnpm, CDN fijado a 0.1.0, insignias npm/MIT/CI, ejemplos HTML/Astro/React, API y resultados de MOSS. El audio sigue siendo el original pregenerado.
+- Verificado con Chromium: 12 pruebas de landing, incluidas las cinco capturas (320, 360, 390, 768 y 1280 px), foco, movimiento reducido, axe y audio real. El modo por URL pasó 11 pruebas contra una copia servida por HTTP local. También pasó pnpm verify (26 suites, 359 pruebas) tras normalizar los finales de línea del checkout para Prettier. La normalización carece de diferencias de contenido en Git.
+- GitHub Pages todavía servía la versión anterior al verificar. El CDN de 0.1.0 respondió HTTP 200. Siguiente paso: cuando la fábrica publique, confirmar que el paso «Verificar la landing publicada» de «Landing (GitHub Pages)» pase y que el artefacto landing-playwright contenga las cinco capturas. No se hizo commit, push ni changeset.

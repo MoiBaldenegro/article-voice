@@ -9,12 +9,11 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
 <style>
 /* Landing del proyecto. Tokens: design system MXVI v1.1, solo tema oscuro.
-   Layout: columna editorial de 1080px; el héroe es la demo viva del componente sobre un artículo. */
+   Layout: columna editorial con una demo de lectura sobre un artículo. */
 :root {
   color-scheme: dark;
   --color-background: #070716;
   --color-surface: #101018;
-  --color-surface-raised: #15151f;
   --color-text: #ffffff;
   --color-text-secondary: #b8b8c5;
   --color-text-muted: #8a8a9a;
@@ -24,8 +23,8 @@
   --color-accent-hover: #C396CF;
   --color-accent-wash: rgba(179, 122, 194, .16);
   --color-success: #39C98A;
-  --color-danger: #F05B72;
-  --font-display: "Geist Pixel", "Geist Mono", ui-monospace, monospace;
+  --color-danger: #FF8194;
+  --color-control-border: #746385;
   --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
   --gap: 14px;
@@ -35,19 +34,21 @@
   --transition-default: .28s cubic-bezier(.2,.8,.2,1);
 }
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
+html { scroll-behavior: smooth; scroll-padding-top: 80px; }
+[hidden] { display: none !important; }
 body {
   margin: 0; background: var(--color-background); color: var(--color-text);
-  font: 400 16px/1.6 var(--font-sans); -webkit-font-smoothing: antialiased;
+  font: 400 1rem/1.65 var(--font-sans); -webkit-font-smoothing: antialiased;
+  overflow-wrap: anywhere;
 }
 a { color: var(--color-accent); text-decoration: none; }
 a:hover { color: var(--color-accent-hover); }
 :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
-.wrap { max-width: 1080px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.wrap { max-width: 1160px; margin: 0 auto; padding-left: max(clamp(16px, 4vw, 40px), env(safe-area-inset-left, 0px)); padding-right: max(clamp(16px, 4vw, 40px), env(safe-area-inset-right, 0px)); }
 .label { font: 500 12px/1 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--color-text-muted); }
 .mono { font-family: var(--font-mono); }
 h1, h2, h3 { text-wrap: balance; margin: 0; }
-h2 { font: 500 clamp(26px, 3.4vw, 34px)/1.15 var(--font-display); letter-spacing: -.01em; }
+h2 { font: 600 clamp(28px, 3.4vw, 40px)/1.12 var(--font-sans); letter-spacing: -.035em; }
 h3 { font: 600 17px/1.3 var(--font-sans); }
 p { margin: 0; }
 .muted { color: var(--color-text-secondary); }
@@ -60,43 +61,36 @@ header.top .wrap { display: flex; align-items: center; gap: 18px; padding-block:
 .brand-mark { width: 22px; height: 22px; display: grid; grid-template-columns: repeat(5, 1fr); align-items: end; gap: 2px; }
 .brand-mark i { display: block; background: var(--color-accent); }
 .brand-mark i:nth-child(1) { height: 30%; } .brand-mark i:nth-child(2) { height: 75%; } .brand-mark i:nth-child(3) { height: 100%; } .brand-mark i:nth-child(4) { height: 55%; } .brand-mark i:nth-child(5) { height: 25%; }
-.version-pill { display: inline-flex; align-items: center; gap: 8px; font: 500 12px/1 var(--font-mono); color: var(--color-text-secondary); border: 1px solid var(--color-border-strong); padding: 7px 10px; transition: border-color var(--transition-default), color var(--transition-default); }
-.version-pill:hover { border-color: var(--color-success); color: var(--color-text); }
-.version-pill .dot-ok { width: 7px; height: 7px; background: var(--color-success); }
 nav.links { display: flex; align-items: center; gap: 22px; margin-left: auto; font-size: 14px; }
+header.top a, footer nav a { display: inline-flex; align-items: center; min-height: 44px; }
 nav.links a { color: var(--color-text-secondary); }
 nav.links a:hover { color: var(--color-text); }
 nav.links .gh { color: var(--color-text); }
 @media (max-width: 720px) { nav.links a:not(.gh) { display: none; } }
-@media (max-width: 520px) { .version-pill { display: none; } }
 
 /* Botones (el acento es señal, no relleno) */
-.btn { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 18px; border: 1px solid var(--color-border-strong); background: var(--color-surface); color: var(--color-text); font: 500 14px/1 var(--font-sans); cursor: pointer; transition: border-color var(--transition-default), color var(--transition-default), transform var(--transition-default), box-shadow var(--transition-default); border-radius: var(--radius-square); }
+.btn { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 16px; border: 1px solid var(--color-control-border); background: var(--color-surface); color: var(--color-text); font: 500 1rem/1.25 var(--font-sans); cursor: pointer; transition: border-color var(--transition-default), color var(--transition-default), box-shadow var(--transition-default); border-radius: var(--radius-square); }
 .btn:hover { border-color: var(--color-accent); color: var(--color-text); transform: translateY(-2px); box-shadow: var(--shadow-card-hover); }
 .btn--accent { border-color: var(--color-accent); }
 .btn--accent:hover { box-shadow: 0 0 0 1px var(--color-accent), 0 18px 40px -20px rgba(179,122,194,.55); }
 .btn--accent .dot { width: 8px; height: 8px; background: var(--color-accent); }
-.btn--quiet { background: transparent; }
 
 /* Héroe */
-.hero-shell { position: relative; overflow: hidden; border-bottom: 1px solid var(--color-border); }
-.hero-shell::before { content: ""; position: absolute; inset: -30% -10% auto -10%; height: 680px; pointer-events: none; background: radial-gradient(55% 55% at 18% 0%, rgba(179,122,194,.18), transparent 70%), radial-gradient(45% 45% at 88% 8%, rgba(57,201,138,.09), transparent 70%); }
-.hero { position: relative; padding-block: 70px 60px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 56px; align-items: start; }
-.hero > * { min-width: 0; }
-@media (max-width: 900px) { .hero { grid-template-columns: 1fr; gap: 42px; padding-block: 44px; } }
-.hero h1 { font: 500 clamp(36px, 5.2vw, 58px)/1.04 var(--font-display); letter-spacing: -.02em; margin-top: 18px; }
+.hero-shell { background: radial-gradient(ellipse at 16% 0%, #23162f, transparent 65%), var(--color-background); }
+.hero { padding-block: clamp(44px, 7vw, 88px); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: clamp(32px, 5vw, 64px); align-items: start; }
+@media (max-width: 900px) { .hero { grid-template-columns: minmax(0, 1fr); } }
+.hero h1 { font: 600 clamp(36px, 5.2vw, 64px)/1.03 var(--font-sans); letter-spacing: -.05em; }
 .hero h1 em { font-style: normal; color: var(--color-accent); }
 .hero .lede { margin-top: 21px; font-size: 18px; color: var(--color-text-secondary); max-width: 34em; }
 .hero .ctas { display: flex; flex-wrap: wrap; gap: var(--gap); margin-top: 28px; }
 .trust { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
-.trust span { font: 500 11px/1 var(--font-mono); letter-spacing: .05em; text-transform: uppercase; color: var(--color-text-muted); border: 1px solid var(--color-border); padding: 7px 9px; }
+.trust a { display: inline-flex; align-items: center; min-height: 44px; font: 500 13px/1.25 var(--font-mono); color: var(--color-text-secondary); border: 1px solid var(--color-border-strong); padding: 7px 10px; }
+.trust a:hover { color: var(--color-text); border-color: var(--color-accent); }
 .snippet { margin-top: 28px; border: 1px solid var(--color-border); background: var(--color-surface); }
 .snippet-head { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--color-border); }
-.snippet pre { margin: 0; padding: 14px; overflow-x: auto; font: 400 13px/1.7 var(--font-mono); color: var(--color-text-secondary); }
+pre { margin: 0; padding: 16px; max-width: 100%; overflow-x: auto; font: 400 .875rem/1.65 var(--font-mono); color: var(--color-text-secondary); }
 .snippet .tag { color: var(--color-accent-hover); } .snippet .attr { color: var(--color-text); } .snippet .str { color: var(--color-success); }
-.snippet-alt { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; padding: 11px 14px; border: 1px solid var(--color-border); background: var(--color-surface); font-size: 13px; }
-.snippet-alt code { font-family: var(--font-mono); color: var(--color-text-secondary); }
-.copy { background: none; border: 0; color: var(--color-text-muted); font: 500 12px/1 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; min-height: 32px; padding: 0 4px; }
+.copy { background: none; border: 0; color: var(--color-text-secondary); font: 500 13px/1 var(--font-mono); cursor: pointer; min-height: 44px; padding: 0 8px; }
 .copy:hover { color: var(--color-text); }
 
 /* Demo: artículo + reproductor */
@@ -107,12 +101,12 @@ nav.links .gh { color: var(--color-text); }
 .demo-bar i:nth-child(1) { background: var(--color-danger); }
 .demo-bar i:nth-child(2) { background: #F0B95B; }
 .demo-bar i:nth-child(3) { background: var(--color-success); }
-.demo-body { padding: 28px; display: grid; gap: 21px; }
+.demo-body { padding: 28px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 21px; }
 @media (max-width: 480px) { .demo-body { padding: 21px 16px; } }
 .kicker { font: 500 12px/1 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--color-accent); }
-.demo-body h3.art-title { font: 600 24px/1.2 var(--font-sans); letter-spacing: -.01em; }
+.demo-body .art-title { font: 600 24px/1.2 var(--font-sans); letter-spacing: -.01em; }
 .byline { font-size: 13px; color: var(--color-text-muted); }
-.art-text { display: grid; gap: 14px; color: var(--color-text-secondary); font-size: 15.5px; line-height: 1.75; }
+.art-text { display: grid; gap: 14px; max-width: 66ch; color: var(--color-text-secondary); line-height: 1.75; }
 .art-text .s { transition: background-color var(--transition-default), color var(--transition-default); padding: 1px 0; cursor: pointer; }
 .art-text .s.now { background: var(--color-accent-wash); color: var(--color-text); box-shadow: 0 2px 0 var(--color-accent); }
 .art-text .s.done { color: var(--color-text-muted); }
@@ -131,33 +125,32 @@ nav.links .gh { color: var(--color-text); }
 .av-side { display: flex; align-items: center; gap: 7px; }
 .chip { font: 500 11px/1 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--color-text-secondary); border: 1px solid var(--color-border-strong); padding: 6px 7px; white-space: nowrap; }
 .chip.ok { color: var(--color-success); border-color: rgba(57,201,138,.4); }
-.rate { background: none; border: 1px solid var(--color-border-strong); color: var(--color-text); font: 500 12px/1 var(--font-mono); min-width: 44px; min-height: 32px; cursor: pointer; border-radius: 0; }
+.rate { background: none; border: 1px solid var(--color-control-border); color: var(--color-text); font: 500 13px/1 var(--font-mono); min-width: 44px; min-height: 44px; cursor: pointer; border-radius: 0; }
 .rate:hover { border-color: var(--color-accent); }
 .wave { display: flex; align-items: center; gap: 2px; height: 16px; }
 .wave i { width: 2px; height: 30%; background: var(--color-accent); }
 .av.playing .wave i { animation: wv 1s ease-in-out infinite; }
 .wave i:nth-child(2) { animation-delay: -.2s; } .wave i:nth-child(3) { animation-delay: -.5s; } .wave i:nth-child(4) { animation-delay: -.7s; } .wave i:nth-child(5) { animation-delay: -.35s; }
 @keyframes wv { 0%,100% { height: 25%; } 50% { height: 100%; } }
-.av-confirm { grid-column: 1 / -1; border-top: 1px solid var(--color-border); padding-top: 12px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; font-size: 13px; color: var(--color-text-secondary); }
-.av-confirm .row { display: flex; gap: 8px; }
-.btn.sm { min-height: 36px; padding: 0 12px; font-size: 13px; }
+.av-confirm { grid-column: 1 / -1; border-top: 1px solid var(--color-border); padding-top: 12px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; color: var(--color-text-secondary); }
+.av-confirm .row { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn.sm { padding: 6px 12px; font-size: 14px; }
 @media (max-width: 480px) { .av { grid-template-columns: auto minmax(0, 1fr); } .av-side { grid-column: 1 / -1; justify-content: flex-start; } }
-.demo-note { font-size: 12px; color: var(--color-text-muted); padding: 0 28px 21px; }
+.demo-note { color: var(--color-text-secondary); padding: 0 28px 21px; }
 .demo-notice { padding: 0; margin: 0; color: var(--color-text-secondary); }
 .states { display: flex; flex-wrap: wrap; gap: 7px; padding: 0 28px 24px; }
-.states button { background: none; border: 1px solid var(--color-border); color: var(--color-text-muted); font: 500 11px/1 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; padding: 8px 9px; cursor: pointer; border-radius: 0; min-height: 32px; }
+.states button { background: none; border: 1px solid var(--color-control-border); color: var(--color-text-secondary); font: 500 12px/1.3 var(--font-mono); padding: 8px 10px; cursor: pointer; border-radius: 0; min-height: 44px; }
 .states button[aria-pressed="true"] { color: var(--color-text); border-color: var(--color-accent); }
 
 /* Secciones */
-section.band { border-top: 1px solid var(--color-border); padding-block: 70px; }
-@media (max-width: 640px) { section.band { padding-block: 49px; } }
-.sec-head { display: grid; gap: 14px; max-width: 42em; margin-bottom: 42px; }
+section.band { border-top: 1px solid var(--color-border); padding-block: clamp(48px, 7vw, 88px); }
+.sec-head { display: grid; gap: 14px; max-width: 65ch; margin-bottom: clamp(24px, 4vw, 40px); }
+.sec-head a, .step p a, .inline-link { text-decoration: underline; text-underline-offset: .2em; }
 .pipeline { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--color-border); }
 @media (max-width: 860px) { .pipeline { grid-template-columns: 1fr; } }
 .step { padding: 28px; display: grid; gap: 14px; align-content: start; border-right: 1px solid var(--color-border); min-width: 0; }
 .step:last-child { border-right: 0; }
 @media (max-width: 860px) { .step { border-right: 0; border-bottom: 1px solid var(--color-border); } .step:last-child { border-bottom: 0; } }
-.step .n { font: 500 13px/1 var(--font-mono); color: var(--color-accent); }
 .specimen { border: 1px solid var(--color-border); background: var(--color-background); padding: 12px 14px; font: 400 13px/1.6 var(--font-mono); color: var(--color-text-secondary); overflow-x: auto; }
 .specimen .from { color: var(--color-text-muted); text-decoration: line-through; text-decoration-color: rgba(240,91,114,.6); }
 .specimen .to { color: var(--color-text); }
@@ -170,23 +163,37 @@ section.band { border-top: 1px solid var(--color-border); padding-block: 70px; }
 @media (max-width: 900px) { .features { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 520px) { .features { grid-template-columns: 1fr; } }
 .feature { background: var(--color-background); padding: 22px; display: grid; gap: 8px; align-content: start; }
-.feature .n { font: 500 11px/1 var(--font-mono); color: var(--color-accent); letter-spacing: .08em; }
-.feature h3 { font-size: 15px; }
-.feature p { font-size: 13.5px; color: var(--color-text-secondary); }
+.feature p { color: var(--color-text-secondary); }
 
-.engines { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 640px; }
-.table-scroll { overflow-x: auto; border: 1px solid var(--color-border); }
+.engines { width: 100%; border-collapse: collapse; border: 1px solid var(--color-border); }
 .engines th, .engines td { text-align: left; padding: 14px; border-bottom: 1px solid var(--color-border); vertical-align: top; }
-.engines thead th { font: 500 11px/1.3 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--color-text-muted); background: var(--color-surface); }
-.engines tbody tr:last-child td { border-bottom: 0; }
-.engines td:first-child { font-family: var(--font-mono); color: var(--color-text); white-space: nowrap; }
-.engines .yes { color: var(--color-success); } .engines .no { color: var(--color-danger); }
+.engines thead th { font-weight: 500; background: var(--color-surface); }
+.engines tbody th { font-family: var(--font-mono); color: var(--color-text); }
+.engines .chip { display: table; margin-top: 6px; }
+.cell-label { display: none; }
+@media (max-width: 780px) {
+  .engines { display: block; border: 0; }
+  .engines thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .engines tbody { display: grid; gap: 16px; }
+  .engines tbody tr { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 18px; border: 1px solid var(--color-border-strong); background: var(--color-surface); }
+  .engines tbody th, .engines td { border: 0; padding: 0; }
+  .cell-label { display: block; font-weight: 600; color: var(--color-text); }
+}
 
 .tabs { display: flex; flex-wrap: wrap; border: 1px solid var(--color-border); border-bottom: 0; background: var(--color-surface); }
 .tabs button { background: none; border: 0; border-right: 1px solid var(--color-border); color: var(--color-text-secondary); font: 500 13px/1 var(--font-mono); padding: 0 16px; min-height: 44px; cursor: pointer; border-radius: 0; }
 .tabs button[aria-selected="true"] { color: var(--color-text); box-shadow: inset 0 -2px 0 var(--color-accent); }
 .tabpanel { border: 1px solid var(--color-border); background: var(--color-background); }
-.tabpanel pre { margin: 0; padding: 21px; overflow-x: auto; font: 400 13.5px/1.7 var(--font-mono); color: var(--color-text-secondary); }
+.example-link { display: inline-flex; align-items: center; min-height: 44px; margin: 0 16px 8px; }
+.quickstart { list-style: decimal; list-style-position: inside; margin: 0; padding: 0; }
+.quickstart .step { display: list-item; }
+.quickstart .step::marker { color: var(--color-accent-hover); font-family: var(--font-mono); }
+.quickstart h3 { display: inline; }
+.quickstart p, .quickstart pre, .reference p { margin-top: 12px; }
+.quickstart pre { background: var(--color-surface); border: 1px solid var(--color-border); }
+.reference { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.reference > div { padding: 20px; border: 1px solid var(--color-border); background: var(--color-surface); }
+@media (max-width: 860px) { .reference { grid-template-columns: minmax(0, 1fr); } }
 
 .principles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; border-top: 1px solid var(--color-border); }
 @media (max-width: 720px) { .principles { grid-template-columns: 1fr; } }
@@ -195,20 +202,13 @@ section.band { border-top: 1px solid var(--color-border); padding-block: 70px; }
 .principle:nth-child(even) { padding-left: 28px; border-left: 1px solid var(--color-border); }
 @media (max-width: 720px) { .principle:nth-child(even) { padding-left: 0; border-left: 0; } }
 
-.published { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px; padding: 24px 26px; border: 1px solid rgba(57,201,138,.35); background: linear-gradient(180deg, rgba(57,201,138,.08), transparent), var(--color-surface); margin-bottom: 42px; }
-.published h3 { font-size: 20px; }
-.published .actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .status { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 42px; }
 @media (max-width: 860px) { .status { grid-template-columns: 1fr; } }
-.measures { display: grid; border: 1px solid var(--color-border); }
+.measures { display: grid; margin: 16px 0 0; border: 1px solid var(--color-border); }
 .measure { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; padding: 14px 18px; border-bottom: 1px solid var(--color-border); align-items: baseline; }
 .measure:last-child { border-bottom: 0; }
-.measure .v { font: 500 15px/1 var(--font-mono); font-variant-numeric: tabular-nums; }
-.measure .v.ok { color: var(--color-success); } .measure .v.warn { color: var(--color-accent-hover); }
-.roadmap { list-style: none; margin: 0; padding: 0; display: grid; }
-.roadmap li { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--color-border); font-size: 14px; }
-.roadmap li .when { font: 500 12px/1.6 var(--font-mono); color: var(--color-text-muted); }
-.roadmap li.now .when { color: var(--color-success); }
+.measure .v { margin: 0; color: var(--color-accent-hover); font: 500 15px/1.4 var(--font-mono); font-variant-numeric: tabular-nums; }
+.status p { margin-top: 12px; }
 
 details.faq { border-bottom: 1px solid var(--color-border); }
 details.faq summary { cursor: pointer; padding: 18px 0; font-weight: 500; list-style: none; display: flex; justify-content: space-between; gap: 14px; }
@@ -217,23 +217,25 @@ details.faq[open] summary::after { content: "–"; }
 details.faq p { padding-bottom: 18px; color: var(--color-text-secondary); max-width: 62ch; }
 .faqs { border-top: 1px solid var(--color-border); max-width: 760px; }
 
-footer { border-top: 1px solid var(--color-border); padding-block: 42px 56px; font-size: 13px; color: var(--color-text-muted); }
+footer { border-top: 1px solid var(--color-border); padding-block: 42px 56px; color: var(--color-text-secondary); }
 footer .wrap { display: grid; gap: 14px; }
 footer .row { display: flex; flex-wrap: wrap; gap: 21px; justify-content: space-between; }
+footer nav { display: flex; flex-wrap: wrap; gap: 0 20px; }
+footer p { max-width: 65ch; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  .btn:hover { transform: none; }
 }
 </style>
 
 <header class="top">
   <div class="wrap">
     <a class="brand" href="#inicio" aria-label="article-voice, inicio"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>article-voice</a>
-    <a class="version-pill" href="https://www.npmjs.com/package/article-voice" aria-label="Versión 0.1.0 publicada en npm"><span class="dot-ok" aria-hidden="true"></span>v0.1.0 · npm</a>
     <nav class="links" aria-label="Principal">
-      <a href="#como-funciona">Cómo funciona</a>
       <a href="#motores">Motores</a>
       <a href="#integrar">Integrar</a>
+      <a href="#api">API</a>
       <a href="#estado">Estado</a>
       <a class="gh" href="https://github.com/MoiBaldenegro/article-voice">GitHub ↗</a>
     </nav>
@@ -244,28 +246,24 @@ footer .row { display: flex; flex-wrap: wrap; gap: 21px; justify-content: space-
   <div class="hero-shell">
     <div class="wrap hero">
       <div>
-        <span class="label">Componente web · publicado en npm · MIT</span>
         <h1>Que cualquier artículo se pueda <em>escuchar</em>.</h1>
-        <p class="lede">Un elemento HTML encuentra el artículo de tu página y lo lee en voz alta. La voz neuronal MOSS-TTS-Nano la genera tu propio servidor (<span class="mono">moss-server</span>); si no hay uno, el componente usa la voz del sistema y lo avisa. Correr MOSS dentro del navegador existe solo como experimento: todavía no es lo bastante rápido.</p>
+        <p class="lede">Añade lectura en voz alta a tu sitio con un elemento HTML. Usa la voz del sistema o conecta tu propio servidor MOSS-TTS-Nano para ofrecer una voz neuronal.</p>
         <div class="ctas">
           <a class="btn btn--accent" href="#demo"><span class="dot" aria-hidden="true"></span>Escuchar la demo</a>
           <a class="btn" href="#integrar">Instalar</a>
-          <a class="btn btn--quiet" href="https://github.com/MoiBaldenegro/article-voice">Ver el código</a>
         </div>
-        <div class="trust" aria-label="En una frase">
-          <span>0 dependencias</span>
-          <span>≈ 28 kB gzip</span>
-          <span>MIT</span>
-          <span>sin cookies</span>
+        <div class="trust" role="group" aria-label="Publicación y mantenimiento">
+          <a href="https://www.npmjs.com/package/article-voice/v/0.1.0">npm 0.1.0</a>
+          <a href="https://github.com/MoiBaldenegro/article-voice/blob/main/LICENSE">MIT</a>
+          <a href="https://github.com/MoiBaldenegro/article-voice/actions/workflows/ci.yml"><img src="https://github.com/MoiBaldenegro/article-voice/actions/workflows/ci.yml/badge.svg?branch=main" width="68" height="20" alt="Estado de CI"></a>
         </div>
         <div class="snippet">
           <div class="snippet-head"><span class="label">Instalar en cualquier página</span><button class="copy" id="copy-snippet" type="button">Copiar</button></div>
-<pre id="snippet-code"><span class="tag">&lt;script</span> <span class="attr">type</span>=<span class="str">"module"</span>
-  <span class="attr">src</span>=<span class="str">"https://cdn.jsdelivr.net/npm/article-voice@0.1/dist/index.js"</span><span class="tag">&gt;&lt;/script&gt;</span>
+<pre id="snippet-code" tabindex="0" aria-label="Instalación por CDN"><span class="tag">&lt;script</span> <span class="attr">type</span>=<span class="str">"module"</span>
+  <span class="attr">src</span>=<span class="str">"https://cdn.jsdelivr.net/npm/article-voice@0.1.0/dist/index.js"</span><span class="tag">&gt;&lt;/script&gt;</span>
 
-<span class="tag">&lt;article-voice</span> <span class="attr">server-url</span>=<span class="str">"https://tts.tu-sitio.com"</span><span class="tag">&gt;&lt;/article-voice&gt;</span></pre>
+<span class="tag">&lt;article-voice&gt;&lt;/article-voice&gt;</span></pre>
         </div>
-        <div class="snippet-alt"><span class="label">Con bundler</span><code>npm install article-voice</code></div>
       </div>
 
       <div id="demo">
@@ -275,7 +273,7 @@ footer .row { display: flex; flex-wrap: wrap; gap: 21px; justify-content: space-
             <div>
               <div class="kicker">Notas · Tecnología</div>
             </div>
-            <h3 class="art-title">La radio volvió a casa, ahora dentro del navegador</h3>
+            <h2 class="art-title">La radio volvió a casa, ahora dentro del navegador</h2>
             <div class="byline">Por Lucía Ramos · 20 de noviembre de 2026</div>
 
             <div class="av" id="av" role="group" aria-label="Escuchar este artículo">
@@ -289,7 +287,7 @@ footer .row { display: flex; flex-wrap: wrap; gap: 21px; justify-content: space-
               <div class="av-side">
                 <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
                 <span class="chip" id="av-engine">moss</span>
-                <button class="rate" id="av-rate" type="button" aria-label="Velocidad de lectura">1×</button>
+                <button class="rate" id="av-rate" type="button" aria-label="1× · Velocidad de lectura">1×</button>
               </div>
               <div class="av-confirm" id="av-confirm" hidden>
                 <span>La voz se descarga una sola vez y se guarda en este navegador. El texto no sale de tu equipo.</span>
@@ -319,22 +317,46 @@ footer .row { display: flex; flex-wrap: wrap; gap: 21px; justify-content: space-
     </div>
   </div>
 
+  <section class="band" id="integrar">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>Empieza en 1 minuto</h2>
+        <p class="muted">Con npm o pnpm puedes importar el elemento desde JavaScript. Para HTML sin bundler, usa el script del CDN de arriba.</p>
+      </div>
+      <ol class="pipeline quickstart">
+        <li class="step">
+          <h3>Instala el paquete</h3>
+          <pre tabindex="0" aria-label="Comandos de instalación"><code>npm install article-voice
+# O con pnpm
+pnpm add article-voice</code></pre>
+          <pre tabindex="0" aria-label="Importación en JavaScript"><code>import 'article-voice';</code></pre>
+        </li>
+        <li class="step">
+          <h3>Pon la etiqueta</h3>
+          <p class="muted">Colócala cerca del artículo. La detección es automática. Usa <code>for</code> si quieres apuntar a un ID concreto.</p>
+          <pre tabindex="0" aria-label="Etiqueta HTML"><code>&lt;article-voice&gt;&lt;/article-voice&gt;</code></pre>
+        </li>
+        <li class="step">
+          <h3>Conecta MOSS (opcional)</h3>
+          <p class="muted">Añade <code>server-url</code> para usar tu servidor de voz. Sigue la <a href="https://github.com/MoiBaldenegro/article-voice/blob/main/docs/07-operacion/moss-server.md">guía de moss-server</a> para configurarlo.</p>
+          <pre tabindex="0" aria-label="Configuración de moss-server"><code>&lt;article-voice
+  server-url="https://tts.tu-sitio.com"
+&gt;&lt;/article-voice&gt;</code></pre>
+        </li>
+      </ol>
+    </div>
+  </section>
+
   <section class="band" id="incluye">
     <div class="wrap">
       <div class="sec-head">
-        <span class="label">01 · Qué incluye la 0.1.0</span>
-        <h2>Todo lo que ya puedes usar hoy</h2>
-        <p class="muted">La primera versión publicada reúne detección, lectura, motores, resaltado, preferencias y accesibilidad. Estas son las piezas que trae el paquete.</p>
+        <h2>Qué incluye la 0.1.0</h2>
       </div>
       <div class="features">
-        <div class="feature"><span class="n">01</span><h3>Detección automática</h3><p>Encuentra el artículo entre menús, barras y pies; o elígelo tú con <span class="mono">for</span>.</p></div>
-        <div class="feature"><span class="n">02</span><h3>Resaltado de la frase</h3><p>Sigue la lectura sin modificar el DOM del artículo (CSS Custom Highlight API).</p></div>
-        <div class="feature"><span class="n">03</span><h3>Velocidad y voz</h3><p>Preferencias persistentes: la velocidad se aplica al instante y la voz en la siguiente frase.</p></div>
-        <div class="feature"><span class="n">04</span><h3>Media Session</h3><p>Teclas multimedia y controles en la pantalla de bloqueo del sistema.</p></div>
-        <div class="feature"><span class="n">05</span><h3>Español e inglés</h3><p>La interfaz habla el idioma del artículo; los textos están en es/en.</p></div>
-        <div class="feature"><span class="n">06</span><h3>Accesible</h3><p>Región <span class="mono">aria-live</span>, foco visible y respeto a <span class="mono">prefers-reduced-motion</span>.</p></div>
-        <div class="feature"><span class="n">07</span><h3>Tres motores con respaldo</h3><p><span class="mono">moss-server</span>, voz del sistema y <span class="mono">moss-browser</span> experimental; si algo falla, lo avisa.</p></div>
-        <div class="feature"><span class="n">08</span><h3>Cero dependencias</h3><p>Un único módulo ES. Licencia MIT. Sin telemetría ni cookies.</p></div>
+        <div class="feature"><h3>Detección y resaltado</h3><p>Encuentra el artículo y marca la frase que suena con CSS Custom Highlight API.</p></div>
+        <div class="feature"><h3>Velocidad y voz</h3><p>Recuerda las preferencias. La velocidad cambia al instante y la voz se aplica en la siguiente narración.</p></div>
+        <div class="feature"><h3>Controles multimedia</h3><p>Media Session habilita las teclas multimedia y los controles del sistema cuando están disponibles.</p></div>
+        <div class="feature"><h3>Español e inglés</h3><p>Interfaz localizada, foco visible y anuncios de estado para lectores de pantalla.</p></div>
       </div>
     </div>
   </section>
@@ -342,25 +364,21 @@ footer .row { display: flex; flex-wrap: wrap; gap: 21px; justify-content: space-
   <section class="band" id="como-funciona">
     <div class="wrap">
       <div class="sec-head">
-        <span class="label">02 · Cómo funciona</span>
-        <h2>De la página al oído en tres pasos</h2>
+        <h2>Cómo funciona</h2>
         <p class="muted">La detección y la preparación del texto ocurren en la pestaña del visitante. La voz la genera tu servidor con MOSS o, como respaldo, el sistema operativo. El modelo en el navegador es experimental.</p>
       </div>
       <div class="pipeline">
         <div class="step">
-          <span class="n">1 · detectar</span>
           <h3>Encuentra el artículo</h3>
           <p class="muted">Busca <span class="mono">&lt;article&gt;</span>, <span class="mono">itemprop="articleBody"</span> o el bloque con más texto. Ignora menús, barras laterales, pies y código.</p>
           <div class="specimen">&lt;nav&gt; <span class="from">Inicio · Blog · Contacto</span><br>&lt;article&gt; <span class="to">La radio volvió a casa…</span><br>&lt;aside&gt; <span class="from">Te puede interesar</span></div>
         </div>
         <div class="step">
-          <span class="n">2 · preparar</span>
           <h3>Lo vuelve pronunciable</h3>
           <p class="muted">Convierte cifras, fechas y siglas en palabras y divide el texto en segmentos de hasta 75 tokens, cortando siempre en una pausa natural.</p>
           <div class="specimen"><span class="from">3,5 %</span> → <span class="to">tres coma cinco por ciento</span><br><span class="seg">Durante años, escuchar…</span> <span class="seg">Cada palabra…</span></div>
         </div>
         <div class="step">
-          <span class="n">3 · hablar</span>
           <h3>Genera la voz</h3>
           <p class="muted">MOSS-TTS-Nano produce 12,5 frames por segundo de audio; cada uno son 80 ms. Mientras suena uno, ya se calcula el siguiente. Un servidor con MOSS lo logra a tiempo; el navegador, hoy, no.</p>
           <div class="frames" aria-hidden="true" id="frames"></div>
@@ -372,46 +390,71 @@ footer .row { display: flex; flex-wrap: wrap; gap: 21px; justify-content: space-
   <section class="band" id="motores">
     <div class="wrap">
       <div class="sec-head">
-        <span class="label">03 · Motores de voz</span>
-        <h2>Siempre hay voz; MOSS en tu servidor</h2>
-        <p class="muted">Con <span class="mono">engine="auto"</span> el componente elige entre <span class="mono">moss-server</span> y la voz del sistema, y nunca <span class="mono">moss-browser</span>. Cuando usa la voz del sistema, lo dice en pantalla.</p>
+        <h2 id="titulo-motores">Motores de voz</h2>
+        <p class="muted">Con <code>engine="auto"</code>, el componente usa <code>moss-server</code> si el servidor configurado está disponible. Si recurre a la voz del sistema, lo indica en pantalla.</p>
       </div>
-      <div class="table-scroll">
-        <table class="engines">
-          <thead><tr><th>Motor</th><th>Dónde corre MOSS</th><th>Descarga del visitante</th><th>El texto sale del navegador</th><th>Para quién</th></tr></thead>
-          <tbody>
-            <tr><td>moss-server <span class="chip ok">recomendado</span></td><td>En tu servidor (<span class="mono">/v1/audio/speech</span>)</td><td>Solo el audio</td><td class="no">Sí, a tu servidor</td><td>Voz MOSS fluida sin que el visitante descargue el modelo</td></tr>
-            <tr><td>web-speech <span class="chip">respaldo</span></td><td>No usa MOSS: voz del sistema operativo</td><td>Nada</td><td>Depende del sistema</td><td>Respaldo automático, con aviso visible</td></tr>
-            <tr><td>moss-browser <span class="chip">experimental</span></td><td>En el navegador, con WebAssembly (4 hilos) o WebGPU</td><td>La voz: ≈ 728 MiB (oficial) o ≈ 168 MiB (q4, solo WebGPU)</td><td class="yes">No</td><td>Solo con <span class="mono">engine="moss-browser"</span>. Aún no sostiene el audio sin cortes</td></tr>
-          </tbody>
-        </table>
+      <table class="engines" role="table" aria-labelledby="titulo-motores">
+        <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Motor</th><th role="columnheader" scope="col">Dónde se genera la voz</th><th role="columnheader" scope="col">Descarga del visitante</th><th role="columnheader" scope="col">Destino del texto</th></tr></thead>
+        <tbody role="rowgroup">
+          <tr role="row">
+            <th role="rowheader" scope="row">moss-server <span class="chip ok">recomendado</span></th>
+            <td role="cell"><span class="cell-label" aria-hidden="true">Dónde se genera la voz</span>En tu servidor MOSS</td>
+            <td role="cell"><span class="cell-label" aria-hidden="true">Descarga del visitante</span>Solo el audio</td>
+            <td role="cell"><span class="cell-label" aria-hidden="true">Destino del texto</span>Tu servidor</td>
+          </tr>
+          <tr role="row">
+            <th role="rowheader" scope="row">web-speech <span class="chip">respaldo</span></th>
+            <td role="cell"><span class="cell-label" aria-hidden="true">Dónde se genera la voz</span>Servicio de voz del navegador o del sistema</td>
+            <td role="cell"><span class="cell-label" aria-hidden="true">Descarga del visitante</span>Ningún modelo de article-voice</td>
+            <td role="cell"><span class="cell-label" aria-hidden="true">Destino del texto</span>Depende de la voz del sistema</td>
+          </tr>
+          <tr role="row">
+            <th role="rowheader" scope="row">moss-browser <span class="chip">prototipo</span></th>
+            <td role="cell"><span class="cell-label" aria-hidden="true">Dónde se genera la voz</span>En el navegador, con WebAssembly o WebGPU</td>
+            <td role="cell"><span class="cell-label" aria-hidden="true">Descarga del visitante</span>Modelo oficial ≈ 728 MiB o q4 ≈ 168 MiB (WebGPU)</td>
+            <td role="cell"><span class="cell-label" aria-hidden="true">Destino del texto</span>El dispositivo del visitante</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="band" id="ejemplos">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>Ejemplos por framework</h2>
+        <p class="muted">Elige HTML, Astro o React. Cada ejemplo incluye un artículo para probar la detección y la lectura.</p>
+      </div>
+      <div class="tabs" role="tablist" aria-label="Ejemplos por framework" id="tabs"></div>
+      <div class="tabpanel" role="tabpanel" id="tabpanel">
+        <pre id="tabcode" tabindex="0" aria-label="Código del ejemplo"></pre>
+        <a class="example-link" id="example-link"></a>
       </div>
     </div>
   </section>
 
-  <section class="band" id="integrar">
+  <section class="band" id="api">
     <div class="wrap">
       <div class="sec-head">
-        <span class="label">04 · Integrar</span>
-        <h2>Un elemento HTML. Funciona en cualquier framework</h2>
-        <p class="muted">Es un Custom Element estándar con Shadow DOM: tus estilos no lo rompen y los suyos no tocan tu sitio. Se personaliza con variables <span class="mono">--av-*</span>. Sin <span class="mono">server-url</span> lee con la voz del sistema.</p>
+        <h2>API de <code>&lt;article-voice&gt;</code></h2>
+        <p class="muted">Consulta la <a href="https://github.com/MoiBaldenegro/article-voice/blob/main/etc/article-voice.api.md">API pública</a> para ver los tipos y las propiedades del elemento.</p>
       </div>
-      <div class="tabs" role="tablist" aria-label="Ejemplos por framework" id="tabs"></div>
-      <div class="tabpanel" role="tabpanel" id="tabpanel" tabindex="0"><pre id="tabcode"></pre></div>
+      <div class="reference">
+        <div><h3>Atributos</h3><p><code>for</code> selecciona el ID del artículo y <code>lang</code> fija su idioma. Configura el motor con <code>engine</code>, <code>server-url</code> y <code>fallback</code>. Ajusta la lectura con <code>voice</code>, <code>rate</code> y <code>no-highlight</code>.</p></div>
+        <div><h3>Eventos</h3><p><code>article-voice:ready</code> anuncia la detección. <code>article-voice:statechange</code> y <code>article-voice:segment</code> siguen la lectura. Escucha <code>article-voice:ended</code>, <code>article-voice:fallback</code> y <code>article-voice:error</code> para conocer el resultado.</p></div>
+        <div><h3>Métodos</h3><p><code>play()</code>, <code>pause()</code> y <code>stop()</code> controlan la lectura. <code>next()</code> y <code>previous()</code> recorren los segmentos. <code>refresh()</code> vuelve a detectar el artículo cuando cambia el contenido.</p></div>
+      </div>
     </div>
   </section>
 
   <section class="band" id="principios">
     <div class="wrap">
       <div class="sec-head">
-        <span class="label">05 · Respeto por quien escucha</span>
-        <h2>Lo que el componente nunca hace</h2>
+        <h2>Privacidad y consentimiento</h2>
       </div>
       <div class="principles">
-        <div class="principle"><h3>No descarga nada sin permiso</h3><p class="muted">Ni un byte del modelo hasta que el visitante pulsa play y ve el tamaño.</p></div>
-        <div class="principle"><h3>No envía tu texto a terceros</h3><p class="muted">Con <span class="mono">moss-server</span> el texto viaja a tu servidor, no a terceros; con la voz del sistema depende del sistema, y solo con el experimental <span class="mono">moss-browser</span> no sale del dispositivo. Sin telemetría ni cookies.</p></div>
-        <div class="principle"><h3>No ejecuta pesos alterados</h3><p class="muted">Cada archivo del modelo se comprueba con SHA-256 contra un manifiesto incluido en el paquete.</p></div>
-        <div class="principle"><h3>No te deja sin voz</h3><p class="muted">Si no hay servidor de voz, usa la voz del sistema y lo indica.</p></div>
+        <div class="principle"><h3>Texto y voz</h3><p class="muted">Con <code>moss-server</code>, el texto se envía al servidor que configures. Con Web Speech, el tratamiento del texto depende de la voz del sistema.</p></div>
+        <div class="principle"><h3>Preferencias locales</h3><p class="muted">El componente guarda en el navegador la voz y la velocidad elegidas, sin telemetría ni cookies.</p></div>
       </div>
     </div>
   </section>
@@ -419,54 +462,35 @@ footer .row { display: flex; flex-wrap: wrap; gap: 21px; justify-content: space-
   <section class="band" id="estado">
     <div class="wrap">
       <div class="sec-head">
-        <span class="label">06 · Estado del proyecto</span>
-        <h2>Publicado, con los números a la vista</h2>
-        <p class="muted">La 0.1.0 ya está en npm. Antes de escribir el componente se midió si MOSS puede hablar en un navegador sin cortes (informe T-000 y T-035). Todavía no, y por eso el motor recomendado es el servidor.</p>
-      </div>
-      <div class="published">
-        <div>
-          <span class="label">Publicado</span>
-          <h3>article-voice 0.1.0 ya está en npm</h3>
-          <p class="muted">Detección, lectura, <span class="mono">moss-server</span>, voz del sistema, resaltado, velocidad y voz, Media Session, i18n y accesibilidad.</p>
-        </div>
-        <div class="actions">
-          <a class="btn btn--accent" href="https://www.npmjs.com/package/article-voice">npm install article-voice</a>
-          <a class="btn btn--quiet" href="https://github.com/MoiBaldenegro/article-voice/releases">Ver la release</a>
-        </div>
+        <h2>Estado del proyecto</h2>
+        <p class="muted"><a href="https://www.npmjs.com/package/article-voice/v/0.1.0">article-voice 0.1.0</a> está publicado en npm. Un RTF de 1 equivale a generar un segundo de audio en un segundo.</p>
       </div>
       <div class="status">
-        <div class="measures" aria-label="Mediciones de los spikes T-000 y T-035">
-          <div class="measure"><span>Tokenizador portado a TypeScript, idéntico al oficial</span><span class="v ok">9/9</span></div>
-          <div class="measure"><span>Frames generados idénticos al runtime oficial</span><span class="v ok">bit a bit</span></div>
-          <div class="measure"><span>Primer audio en CPU, con el modelo cargado</span><span class="v ok">≈ 0,22 s</span></div>
-          <div class="measure"><span>Velocidad en CPU nativa, fuera del navegador (RTF)</span><span class="v ok">0,40–0,42</span></div>
-          <div class="measure"><span>Navegador · WebAssembly 4 hilos + worker + códec (RTF)</span><span class="v warn">1,18</span></div>
-          <div class="measure"><span>Navegador · q4 + WebGPU + KV en GPU (RTF)</span><span class="v warn">3,02</span></div>
-          <div class="measure"><span>Navegador · WebGPU oficial + KV en GPU (RTF)</span><span class="v warn">4,80</span></div>
-          <div class="measure"><span>Primer audio: WASM + worker · q4 + KV</span><span class="v ok">≈ 1,4 s · ≈ 1,2 s</span></div>
-          <div class="measure"><span>Descarga de la voz: oficial · q4</span><span class="v">728 · 168 MiB</span></div>
-          <div class="measure"><span>La q4 corre en WebAssembly</span><span class="v warn">no</span></div>
-          <div class="measure"><span>Para sonar sin cortes el RTF debe ser</span><span class="v">≤ 1</span></div>
+        <div>
+          <h3>moss-server en CPU</h3>
+          <p class="muted">La <a class="inline-link" href="https://github.com/MoiBaldenegro/article-voice/blob/main/docs/07-operacion/moss-server.md#7-verificación-con-los-pesos-reales-2026-11-21">prueba de extremo a extremo con pesos reales</a> midió un RTF de <strong>0,45 en inglés</strong> y <strong>0,48 en español</strong> con el modelo cargado.</p>
         </div>
-        <ol class="roadmap">
-          <li class="now"><span class="when">0.1.0</span><span>Publicado: detección, lectura, <span class="mono">moss-server</span>, voz del sistema, resaltado, velocidad y voz, Media Session, i18n y accesibilidad</span></li>
-          <li><span class="when">después</span><span><span class="mono">article-voice/auto</span>, tematización y partes, y un sitio de demostración</span></li>
-          <li><span class="when">experimental</span><span><span class="mono">moss-browser</span> si llega a RTF ≤ 0,8 (WASM) o ≤ 0,5 (WebGPU)</span></li>
-          <li><span class="when">1.0.0</span><span>Contrato estable y accesibilidad AA verificada</span></li>
-        </ol>
+        <div>
+          <h3>moss-browser experimental</h3>
+          <p class="muted">El prototipo vive en el repositorio. Las <a class="inline-link" href="https://github.com/MoiBaldenegro/article-voice/blob/main/docs/03-arquitectura/spikes/T-000-informe.md">mediciones en navegador</a> siguen por encima de tiempo real.</p>
+          <dl class="measures">
+            <div class="measure"><dt>WASM de 4 hilos + worker + códec</dt><dd class="v">1,18 RTF</dd></div>
+            <div class="measure"><dt>Modelo q4 + WebGPU + KV en GPU</dt><dd class="v">3,02 RTF</dd></div>
+            <div class="measure"><dt>Modelo oficial + WebGPU + KV en GPU</dt><dd class="v">4,80 RTF</dd></div>
+          </dl>
+        </div>
       </div>
     </div>
   </section>
 
   <section class="band" id="preguntas">
     <div class="wrap">
-      <div class="sec-head"><span class="label">07 · Preguntas</span><h2>Lo que suelen preguntar</h2></div>
+      <div class="sec-head"><h2>Preguntas frecuentes</h2></div>
       <div class="faqs">
-        <details class="faq"><summary>¿Cómo lo instalo?</summary><p>Con un bundler: <span class="mono">npm install article-voice</span> e <span class="mono">import 'article-voice'</span>. Sin bundler: carga <span class="mono">https://cdn.jsdelivr.net/npm/article-voice@0.1/dist/index.js</span> como módulo ES y usa <span class="mono">&lt;article-voice&gt;</span>. La 0.1.0 está publicada en npm.</p></details>
-        <details class="faq"><summary>¿Cuánto pesa?</summary><p>El script pesa ≈ 28 kB gzip (≈ 100 kB sin comprimir). Con <span class="mono">moss-server</span> el visitante no descarga ningún modelo, solo el audio. Si activas el experimental <span class="mono">moss-browser</span>, el modelo (≈ 728 MiB; ≈ 168 MiB la q4, solo WebGPU) se descarga aparte, solo si pulsa play y acepta, y queda en la caché.</p></details>
-        <details class="faq"><summary>¿En qué idiomas lee?</summary><p>MOSS-TTS-Nano habla 20 idiomas. La versión 0.1.0 prepara el texto con cuidado en español e inglés; los demás funcionan con una preparación más simple.</p></details>
+        <details class="faq"><summary>¿Cuánto pesa?</summary><p>El script pesa ≈ 28 kB gzip (≈ 100 kB sin comprimir). Con <code>moss-server</code>, el navegador recibe el audio y el modelo se queda en el servidor.</p></details>
+        <details class="faq"><summary>¿En qué idiomas lee?</summary><p>La preparación del texto y la interfaz de la versión 0.1.0 están orientadas a artículos en español e inglés.</p></details>
         <details class="faq"><summary>¿Qué navegadores soporta?</summary><p>Chrome, Edge y Firefox en sus dos últimas versiones y Safari 17 o posterior. Con <span class="mono">moss-server</span> basta cualquiera que reproduzca audio; la voz del sistema depende de la API Web Speech del navegador. <span class="mono">moss-browser</span> pide WebGPU o WebAssembly y, hoy, un equipo potente.</p></details>
-        <details class="faq"><summary>¿De verdad corre sin servidores?</summary><p>No, todavía. El camino recomendado necesita un servidor con MOSS. Se probó correrlo en el navegador y no llega a tiempo real (RTF 1,18 en el mejor caso con worker, 3,02 con la q4 y KV en GPU). Se investiga cómo acelerarlo; hasta entonces es experimental y <span class="mono">engine="auto"</span> no lo elige.</p></details>
+        <details class="faq"><summary>¿Puedo usarlo sin montar un servidor?</summary><p>Sí, con la voz del sistema. Para escuchar MOSS en la 0.1.0, puedes usar la demo de esta página o conectar tu servidor con <code>server-url</code>.</p></details>
         <details class="faq"><summary>¿Las voces imitan a personas reales?</summary><p>No. El paquete no incluye voces clonadas de personas o personajes reconocibles. Las voces se grabarán con el consentimiento de quien presta su voz.</p></details>
         <details class="faq"><summary>¿Es oficial de OpenMOSS?</summary><p>No. Es un proyecto independiente que usa el modelo MOSS-TTS-Nano, publicado por OpenMOSS bajo licencia Apache-2.0, con su atribución.</p></details>
       </div>
@@ -476,7 +500,15 @@ footer .row { display: flex; flex-wrap: wrap; gap: 21px; justify-content: space-
 
 <footer>
   <div class="wrap">
-    <div class="row"><span class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>article-voice</span><span>Licencia MIT · <a href="https://www.npmjs.com/package/article-voice">npm</a> · <a href="https://github.com/MoiBaldenegro/article-voice">github.com/MoiBaldenegro/article-voice</a></span></div>
+    <div class="row">
+      <span class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>article-voice</span>
+      <nav aria-label="Recursos del proyecto">
+        <a href="https://www.npmjs.com/package/article-voice">npm</a>
+        <a href="https://github.com/MoiBaldenegro/article-voice">GitHub</a>
+        <a href="https://github.com/MoiBaldenegro/article-voice/blob/main/CHANGELOG.md">Changelog</a>
+        <a href="https://github.com/MoiBaldenegro/article-voice/blob/main/CONTRIBUTING.md">Cómo contribuir</a>
+      </nav>
+    </div>
     <p>Usa MOSS-TTS-Nano de OpenMOSS Team (Fudan University, SII y MOSI), Apache-2.0. Los pesos se descargan de su repositorio de origen. Diseño: MXVI design system.</p>
   </div>
 </footer>
@@ -639,7 +671,9 @@ footer .row { display: flex; flex-wrap: wrap; gap: 21px; justify-content: space-
   $('av-ok').addEventListener('click', () => go('download'));
   $('av-cancel').addEventListener('click', () => go('idle'));
   rateBtn.addEventListener('click', () => {
-    rate = rates[(rates.indexOf(rate) + 1) % rates.length]; rateBtn.textContent = rate + '×';
+    rate = rates[(rates.indexOf(rate) + 1) % rates.length];
+    rateBtn.textContent = rate + '×';
+    rateBtn.setAttribute('aria-label', rateBtn.textContent + ' · Velocidad de lectura');
     audio.playbackRate = rate;
     if (state === 'playing' && mode === 'system') speakSystem(cursor);
     if (state === 'playing') tick();
@@ -674,26 +708,66 @@ footer .row { display: flex; flex-wrap: wrap; gap: 21px; justify-content: space-
     setTimeout(() => (e.target.textContent = 'Copiar'), 1600);
   });
 
-  // Pestañas de integración
   const examples = {
-    'HTML': `<script type="module" src="https://cdn.jsdelivr.net/npm/article-voice@0.1/dist/index.js"><\/script>\n\n<article-voice server-url="https://tts.tu-sitio.com"></article-voice>\n<article>…tu artículo…</article>`,
-    'npm': `npm install article-voice\n\nimport 'article-voice';\n\n<article-voice server-url="https://tts.tu-sitio.com"></article-voice>`,
-    'React': `import 'article-voice';\n\nexport function Post({ post }) {\n  return (\n    <>\n      <article-voice for="post-body" />\n      <article id="post-body">{post.content}</article>\n    </>\n  );\n}`,
-    'Vue': `<script setup>\nimport 'article-voice';\n<\/script>\n\n<template>\n  <article-voice for="post-body" />\n  <div id="post-body" v-html="post.html" />\n</template>`,
-    'Svelte': `<script>\n  import 'article-voice';\n  export let post;\n<\/script>\n\n<article-voice for="post" lang="es" />\n<article id="post">{@html post.html}</article>`,
-    'Astro': `---\nimport 'article-voice';\n---\n<article-voice server-url="https://tts.tu-sitio.com" />\n<article><slot /></article>`,
-    'Tema': `article-voice {\n  --av-accent: #0a7c66;\n  --av-surface: #ffffff;\n  --av-text: #1b1b1b;\n  --av-font: "Inter", sans-serif;\n}\n\narticle-voice::part(play) {\n  border-width: 2px;\n}`,
+    HTML: $('snippet-code').textContent + '\n<article>…tu artículo…</article>',
+    Astro: `<article-voice></article-voice>
+<article><slot /></article>
+
+<script>
+  import 'article-voice';
+<\/script>`,
+    React: `import 'article-voice';
+
+export function Post({ children }) {
+  return (
+    <>
+      <article-voice for="post-body" />
+      <article id="post-body">{children}</article>
+    </>
+  );
+}`,
   };
-  const tabs = $('tabs'), code = $('tabcode');
-  Object.keys(examples).forEach((name, i) => {
-    const b = document.createElement('button');
-    b.type = 'button'; b.role = 'tab'; b.textContent = name; b.id = 'tab-' + name;
-    b.setAttribute('aria-selected', String(i === 0)); b.setAttribute('aria-controls', 'tabpanel');
-    b.addEventListener('click', () => { tabs.querySelectorAll('button').forEach((x) => x.setAttribute('aria-selected', 'false')); b.setAttribute('aria-selected', 'true'); code.textContent = examples[name]; });
-    b.addEventListener('keydown', (e) => { const all = [...tabs.querySelectorAll('button')]; const k = all.indexOf(b); if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { const n = all[(k + (e.key === 'ArrowRight' ? 1 : all.length - 1)) % all.length]; n.focus(); n.click(); } });
-    tabs.appendChild(b);
+  const tabs = $('tabs'), panel = $('tabpanel'), code = $('tabcode'), link = $('example-link');
+  const buttons = Object.keys(examples).map((name) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.role = 'tab';
+    button.textContent = name;
+    button.id = 'tab-' + name.toLowerCase();
+    button.setAttribute('aria-controls', panel.id);
+    button.addEventListener('click', () => selectTab(button));
+    tabs.appendChild(button);
+    return button;
   });
-  code.textContent = examples['HTML'];
+
+  function selectTab(selected) {
+    for (const button of buttons) {
+      button.tabIndex = button === selected ? 0 : -1;
+      button.setAttribute('aria-selected', String(button === selected));
+    }
+    const name = selected.textContent;
+    panel.setAttribute('aria-labelledby', selected.id);
+    code.textContent = examples[name];
+    code.scrollLeft = 0;
+    link.href = 'https://github.com/MoiBaldenegro/article-voice/tree/main/examples/' + name.toLowerCase();
+    link.textContent = 'Ver el ejemplo de ' + name + ' en GitHub';
+  }
+
+  tabs.addEventListener('keydown', (event) => {
+    const index = buttons.indexOf(event.target);
+    const destinations = {
+      ArrowRight: (index + 1) % buttons.length,
+      ArrowLeft: (index + buttons.length - 1) % buttons.length,
+      Home: 0,
+      End: buttons.length - 1,
+    };
+    if (!Object.hasOwn(destinations, event.key)) return;
+    event.preventDefault();
+    const next = buttons[destinations[event.key]];
+    selectTab(next);
+    next.focus();
+  });
+  selectTab(buttons[0]);
   go('idle');
 })();
 </script>
