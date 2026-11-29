@@ -55,7 +55,7 @@ Sin `server-url` el componente lee con la voz del sistema. Un artículo concreto
 | `fallback` | `web-speech` \| `none` | `web-speech` | Respaldo si falla el motor |
 | `for` / `target` | id / selector CSS | — | Artículo explícito |
 | `lang` | BCP 47 | del artículo | Fuerza el idioma |
-| `voice` | id de voz | la primera del idioma | Voz |
+| `voice` | id de voz del servidor | la primera disponible | Voz (con `moss-server`, de las que publique `GET /v1/audio/voices`) |
 | `rate` | 0.75–2.0 | 1 | Velocidad |
 | `min-words` | entero | 120 | Mínimo de palabras para ofrecer el botón |
 

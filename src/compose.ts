@@ -11,7 +11,11 @@ import type { SpeechEngine } from '../libs/reader/src/core-api.js';
 
 function engineFor(request: EngineRequest): SpeechEngine {
   if (request.kind === 'moss-server' && request.serverUrl) {
-    return new MossServerEngine({ serverUrl: request.serverUrl, speed: request.rate });
+    return new MossServerEngine({
+      serverUrl: request.serverUrl,
+      speed: request.rate,
+      discoverVoices: true,
+    });
   }
   // moss-browser es experimental y aún no se cablea al elemento: cae a la voz del sistema.
   return new WebSpeechEngine({ language: request.language, rate: request.rate });

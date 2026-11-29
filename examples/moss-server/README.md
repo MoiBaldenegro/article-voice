@@ -4,6 +4,9 @@ Un solo archivo, sin dependencias (Node ≥ 22), que implementa `POST /v1/audio/
 respuesta `pcm` (16-bit LE, mono, 48 kHz), CORS por lista de orígenes y validación de entrada.
 Guía completa: [docs/07-operacion/moss-server.md](../../docs/07-operacion/moss-server.md).
 
+`GET /v1/audio/voices` devuelve `{ "voices": [{ "id", "name" }] }` con la lista de `VOICES`, para
+que `<article-voice>` muestre un selector cuando hay dos o más voces.
+
 ```sh
 ALLOWED_ORIGINS=http://localhost:5173 node server.mjs          # backend tone (pitido, para probar)
 ```
@@ -12,7 +15,7 @@ ALLOWED_ORIGINS=http://localhost:5173 node server.mjs          # backend tone (p
 | --- | --- | --- |
 | `ALLOWED_ORIGINS` | — (obligatoria) | Orígenes permitidos, separados por comas. `*` solo para pruebas |
 | `PORT` / `HOST` | `8000` / `127.0.0.1` | Dónde escucha |
-| `VOICES` | `default` | Voces aceptadas en el campo `voice` |
+| `VOICES` | `default` | Voces aceptadas en `voice` y publicadas en `GET /v1/audio/voices` (ids `[a-z0-9-]`, separados por comas) |
 | `MAX_INPUT_CHARS` | `4000` | Máximo de caracteres por petición |
 | `BACKEND` | `tone` | `tone`, `command` o `upstream` |
 | `TTS_COMMAND` | — | Con `command`: lee texto por stdin, escribe PCM 16-bit mono 48 kHz por stdout |

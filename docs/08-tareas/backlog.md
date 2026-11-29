@@ -79,6 +79,8 @@ T-052 resaltado con Highlight API (HU-12) · T-053 velocidad y voz con preferenc
 T-054 tematización y partes (HU-14) · T-055 `article-voice/auto` (HU-15) · T-056 ejemplos por
 framework · T-057 Media Session (HU-17) · T-058 README completo y sitio de demostración.
 
+- Voces múltiples en `moss-server`: el elemento descubre `GET /v1/audio/voices` y muestra un selector cuando hay dos o más (2026-11-29, #56).
+
 ## Épica 6 · `moss-browser` experimental (fuera de la 0.1.0)
 
 Solo se activa con `engine="moss-browser"`, con el tamaño de descarga visible (RN-15). No entra en `auto`.

@@ -47,7 +47,7 @@
 | `model-url` | `modelUrl` | URL https | HF fijado a commit | Base de los recursos del modelo |
 | `ort-wasm-url` | `ortWasmUrl` | URL https | jsDelivr, versión exacta | Origen del wasm de ORT |
 | `worker-url` | `workerUrl` | URL | el del paquete | Para alojar el worker uno mismo |
-| `voice` | `voice` | id de voz | la primera del idioma | Voz |
+| `voice` | `voice` | id de voz | la primera disponible | Voz (con `moss-server`, de las que publique `GET /v1/audio/voices`) |
 | `rate` | `rate` | 0.75–2.0 | 1 o la preferencia guardada | RN-08 |
 | `min-words` | `minWords` | entero | 120 | RN-01 |
 | `no-highlight` | `noHighlight` | booleano | ausente | Desactiva el resaltado (CSS Custom Highlight API; sin soporte del navegador no se resalta, y el DOM del artículo nunca se modifica). Con `prefers-reduced-motion` el seguimiento por scroll no se anima |

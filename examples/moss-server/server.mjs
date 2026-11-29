@@ -126,6 +126,14 @@ export function createSpeechServer(config = loadConfig()) {
     if (pathname === '/' && (req.method === 'HEAD' || req.method === 'GET')) {
       return send(200, { 'content-type': 'text/plain' }, req.method === 'HEAD' ? undefined : 'ok');
     }
+    // Descubrimiento de voces para el selector de <article-voice>.
+    if (pathname === '/v1/audio/voices' && req.method === 'GET') {
+      if (req.headers.origin && !cors['access-control-allow-origin']) {
+        return json(403, 'Origen no permitido');
+      }
+      const voices = config.voices.map((id) => ({ id, name: id }));
+      return send(200, { 'content-type': 'application/json' }, JSON.stringify({ voices }));
+    }
     if (pathname !== '/v1/audio/speech' || req.method !== 'POST') return json(404, 'No encontrado');
     // Si el origen no está permitido, no se genera audio (el navegador igual lo bloquearía).
     if (req.headers.origin && !cors['access-control-allow-origin']) {

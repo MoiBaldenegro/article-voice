@@ -67,6 +67,20 @@ describe('examples/moss-server', () => {
     expect((await fetch(base, { method: 'HEAD' })).status).toBe(200);
   });
 
+  it('publica las voces configuradas para el selector del componente', async () => {
+    const res = await fetch(`${base}/v1/audio/voices`, {
+      headers: { origin: 'https://blog.example' },
+    });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('access-control-allow-origin')).toBe('https://blog.example');
+    expect(await res.json()).toEqual({
+      voices: [
+        { id: 'default', name: 'default' },
+        { id: 'ana', name: 'ana' },
+      ],
+    });
+  });
+
   it('valida la entrada', async () => {
     expect((await post({})).status).toBe(400);
     expect((await post({ input: 'x', voice: 'nadie' })).status).toBe(400);

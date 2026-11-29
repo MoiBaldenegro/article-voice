@@ -338,9 +338,10 @@ pnpm add article-voice</code></pre>
         </li>
         <li class="step">
           <h3>Conecta MOSS (opcional)</h3>
-          <p class="muted">Añade <code>server-url</code> para usar tu servidor de voz. Sigue la <a href="https://github.com/MoiBaldenegro/article-voice/blob/main/docs/07-operacion/moss-server.md">guía de moss-server</a> para configurarlo.</p>
+          <p class="muted">Añade <code>server-url</code> para usar tu servidor de voz. Si tu servidor publica varias voces en <code>GET /v1/audio/voices</code>, el componente muestra un selector; también puedes fijar una con <code>voice</code>. Sigue la <a href="https://github.com/MoiBaldenegro/article-voice/blob/main/docs/07-operacion/moss-server.md">guía de moss-server</a> para configurarlo.</p>
           <pre tabindex="0" aria-label="Configuración de moss-server"><code>&lt;article-voice
   server-url="https://tts.tu-sitio.com"
+  voice="nathan"
 &gt;&lt;/article-voice&gt;</code></pre>
         </li>
       </ol>
@@ -354,7 +355,7 @@ pnpm add article-voice</code></pre>
       </div>
       <div class="features">
         <div class="feature"><h3>Detección y resaltado</h3><p>Encuentra el artículo y marca la frase que suena con CSS Custom Highlight API.</p></div>
-        <div class="feature"><h3>Velocidad y voz</h3><p>Recuerda las preferencias. La velocidad cambia al instante y la voz se aplica en la siguiente narración.</p></div>
+        <div class="feature"><h3>Velocidad y voz</h3><p>Recuerda tus preferencias. Con <code>moss-server</code> ofrece las voces que publique tu servidor; la velocidad cambia al instante y la voz se aplica en la siguiente narración.</p></div>
         <div class="feature"><h3>Controles multimedia</h3><p>Media Session habilita las teclas multimedia y los controles del sistema cuando están disponibles.</p></div>
         <div class="feature"><h3>Español e inglés</h3><p>Interfaz localizada, foco visible y anuncios de estado para lectores de pantalla.</p></div>
       </div>
@@ -398,7 +399,7 @@ pnpm add article-voice</code></pre>
         <tbody role="rowgroup">
           <tr role="row">
             <th role="rowheader" scope="row">moss-server <span class="chip ok">recomendado</span></th>
-            <td role="cell"><span class="cell-label" aria-hidden="true">Dónde se genera la voz</span>En tu servidor MOSS</td>
+            <td role="cell"><span class="cell-label" aria-hidden="true">Dónde se genera la voz</span>En tu servidor MOSS, con las voces que configures</td>
             <td role="cell"><span class="cell-label" aria-hidden="true">Descarga del visitante</span>Solo el audio</td>
             <td role="cell"><span class="cell-label" aria-hidden="true">Destino del texto</span>Tu servidor</td>
           </tr>
@@ -440,7 +441,7 @@ pnpm add article-voice</code></pre>
         <p class="muted">Consulta la <a href="https://github.com/MoiBaldenegro/article-voice/blob/main/etc/article-voice.api.md">API pública</a> para ver los tipos y las propiedades del elemento.</p>
       </div>
       <div class="reference">
-        <div><h3>Atributos</h3><p><code>for</code> selecciona el ID del artículo y <code>lang</code> fija su idioma. Configura el motor con <code>engine</code>, <code>server-url</code> y <code>fallback</code>. Ajusta la lectura con <code>voice</code>, <code>rate</code> y <code>no-highlight</code>.</p></div>
+        <div><h3>Atributos</h3><p><code>for</code> selecciona el ID del artículo y <code>lang</code> fija su idioma. Configura el motor con <code>engine</code>, <code>server-url</code> y <code>fallback</code>. Ajusta la lectura con <code>voice</code> (una de las voces que publique tu servidor), <code>rate</code> y <code>no-highlight</code>.</p></div>
         <div><h3>Eventos</h3><p><code>article-voice:ready</code> anuncia la detección. <code>article-voice:statechange</code> y <code>article-voice:segment</code> siguen la lectura. Escucha <code>article-voice:ended</code>, <code>article-voice:fallback</code> y <code>article-voice:error</code> para conocer el resultado.</p></div>
         <div><h3>Métodos</h3><p><code>play()</code>, <code>pause()</code> y <code>stop()</code> controlan la lectura. <code>next()</code> y <code>previous()</code> recorren los segmentos. <code>refresh()</code> vuelve a detectar el artículo cuando cambia el contenido.</p></div>
       </div>
@@ -489,6 +490,7 @@ pnpm add article-voice</code></pre>
       <div class="faqs">
         <details class="faq"><summary>¿Cuánto pesa?</summary><p>El script pesa ≈ 28 kB gzip (≈ 100 kB sin comprimir). Con <code>moss-server</code>, el navegador recibe el audio y el modelo se queda en el servidor.</p></details>
         <details class="faq"><summary>¿En qué idiomas lee?</summary><p>La preparación del texto y la interfaz de la versión 0.1.0 están orientadas a artículos en español e inglés.</p></details>
+        <details class="faq"><summary>¿Puedo ofrecer varias voces?</summary><p>Sí. Con <code>moss-server</code>, tu servidor publica sus voces en <code>GET /v1/audio/voices</code> y el componente muestra un selector cuando hay dos o más. También puedes fijar una con el atributo <code>voice</code>.</p></details>
         <details class="faq"><summary>¿Qué navegadores soporta?</summary><p>Chrome, Edge y Firefox en sus dos últimas versiones y Safari 17 o posterior. Con <span class="mono">moss-server</span> basta cualquiera que reproduzca audio; la voz del sistema depende de la API Web Speech del navegador. <span class="mono">moss-browser</span> pide WebGPU o WebAssembly y, hoy, un equipo potente.</p></details>
         <details class="faq"><summary>¿Puedo usarlo sin montar un servidor?</summary><p>Sí, con la voz del sistema. Para escuchar MOSS en la 0.1.0, puedes usar la demo de esta página o conectar tu servidor con <code>server-url</code>.</p></details>
         <details class="faq"><summary>¿Las voces imitan a personas reales?</summary><p>No. El paquete no incluye voces clonadas de personas o personajes reconocibles. Las voces se grabarán con el consentimiento de quien presta su voz.</p></details>

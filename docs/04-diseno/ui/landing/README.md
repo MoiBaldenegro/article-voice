@@ -17,7 +17,7 @@ Que un desarrollador entienda en un minuto qué hace el componente, lo escuche f
 1. **Héroe y demo.** Accesos a la demo y a la instalación, insignias de npm, MIT y CI, y snippet del CDN fijado a `@0.1.0`. La demo usa seis archivos OGG/Opus pregenerados con MOSS-TTS-Nano. Los controles de estado también ilustran la descarga del prototipo experimental.
 2. **Empieza en 1 minuto.** Instalar con npm o pnpm, importar y colocar la etiqueta, y conectar MOSS de forma opcional.
 3. **Qué incluye la 0.1.0 y cómo funciona.** Funciones publicadas y etapas de detección, preparación y lectura.
-4. **Motores.** Comparación de `moss-server`, Web Speech y el prototipo `moss-browser`. La tabla muestra sus filas como tarjetas a 780 px o menos y conserva sus encabezados para lectores de pantalla.
+4. **Motores.** Comparación de `moss-server`, Web Speech y el prototipo `moss-browser`, con las voces que descubre `GET /v1/audio/voices`. La tabla muestra sus filas como tarjetas a 780 px o menos y conserva sus encabezados para lectores de pantalla.
 5. **Ejemplos y API.** Pestañas HTML, Astro y React enlazadas a `examples/`, además de una referencia breve de atributos, eventos y métodos.
 6. **Estado y recursos.** Resultados con pesos reales de `moss-server`, mediciones del prototipo en navegador, preguntas frecuentes y enlaces a npm, GitHub, changelog y contribución.
 
@@ -33,6 +33,7 @@ Que un desarrollador entienda en un minuto qué hace el componente, lo escuche f
 - Se generan con `scripts/generate-landing-audio.py` (runtime oficial de MOSS-TTS-Nano en CPU, el mismo del spike T-000; necesita el venv del spike más `pip install soundfile`). Las frases del script deben coincidir en orden con los `<span class="s">` de `landing.html`; cifras como «48 kHz» o «3,5 %» se locutan escritas con letras.
 - **Voz: `Nathan`**, una de las voces incluidas en el modelo (lectura de un ensayo, locución neutra). Se eligió porque no imita a una persona real ni a un personaje conocido; se descartaron `Trump` (persona real), las voces japonesas (personajes de anime y videojuegos) y las chinas etiquetadas «estrella». Ninguna voz incluida es española: Nathan locuta el español con acento inglés, y es una limitación conocida del modelo nano.
 - Reproducción: `audio` HTML con una frase cargada a la vez; play, pausa, velocidad (`playbackRate`) y la barra de progreso (clic para saltar) controlan ese audio, y el resaltado sigue a la frase que suena. Si el archivo no carga o el navegador bloquea la reproducción, la demo lee con `speechSynthesis` y lo avisa (motor `web-speech`).
+- La demo reproduce una sola voz (Nathan). El componente puede ofrecer varias: con `moss-server` descubre las voces de `GET /v1/audio/voices` y muestra un selector cuando hay dos o más (ver [moss-server.md](../../../07-operacion/moss-server.md)).
 
 ## Pruebas
 

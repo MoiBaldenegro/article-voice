@@ -196,3 +196,36 @@ describe('MossServerEngine', () => {
     expect(() => new MossServerEngine({ serverUrl: 'https://u:p@tts.example.com' })).toThrow();
   });
 });
+
+describe('MossServerEngine · descubrimiento de voces', () => {
+  it('con discoverVoices consulta GET /v1/audio/voices y usa esas voces', async () => {
+    handler = (req, res) => {
+      if (req.method === 'GET' && req.url === '/v1/audio/voices') {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(
+          JSON.stringify({ voices: ['nathan', { id: 'ana', name: 'Ana' }, 'NOPE', 'nathan'] }),
+        );
+        return;
+      }
+      okHandler(req, res, '');
+    };
+    const e = await ready({ discoverVoices: true });
+    expect(e.voices().map((v) => v.value)).toEqual(['nathan', 'ana']);
+    expect(received.some((r) => r.method === 'GET' && r.path === '/v1/audio/voices')).toBe(true);
+  });
+
+  it('si el endpoint no existe, conserva las voces declaradas', async () => {
+    handler = (_req, res) => {
+      res.writeHead(404);
+      res.end();
+    };
+    const e = await ready({ discoverVoices: true, voices: ['default', 'otra'] });
+    expect(e.voices().map((v) => v.value)).toEqual(['default', 'otra']);
+  });
+
+  it('sin discoverVoices no consulta el endpoint', async () => {
+    const e = await ready();
+    expect(received.some((r) => r.path === '/v1/audio/voices')).toBe(false);
+    expect(e.voices().map((v) => v.value)).toEqual(['default']);
+  });
+});

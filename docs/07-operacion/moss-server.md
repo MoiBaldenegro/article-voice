@@ -13,6 +13,7 @@ devuelve. Esta guía explica el contrato, cómo probarlo en 2 minutos con el ser
 | `HEAD /` (o `GET /` si da 405) sobre `server-url` | Sondeo de disponibilidad (con `engine="auto"`). Vale cualquier respuesta menor a 500 (si HEAD da 405/501 se prueba GET); sin redirecciones. |
 | `OPTIONS /v1/audio/speech` | Preflight CORS del navegador. |
 | `POST /v1/audio/speech` | Síntesis de una frase. |
+| `GET /v1/audio/voices` | Descubrimiento de voces (opcional; el componente lo consulta al preparar). |
 
 Cuerpo del `POST` (JSON, `content-type: application/json`):
 
@@ -23,9 +24,16 @@ Cuerpo del `POST` (JSON, `content-type: application/json`):
 Respuesta `200`: **PCM de 16 bits little-endian, mono, 48 kHz**, sin cabecera (`audio/pcm`), en
 streaming si puedes. Sin cookies, sin redirecciones: el motor las rechaza.
 
-**Voces.** El contrato OpenAI no tiene endpoint de voces. Hoy el motor solo ofrece la voz `default`
-(opción `voices` del motor, aún sin atributo en el elemento): tu servidor debe aceptar `default` y
-puede mapearla a la voz que quieras.
+**Voces.** El contrato OpenAI no tiene endpoint de voces, así que `article-voice` las descubre con
+`GET /v1/audio/voices`: tu servidor responde `{ "voices": [{ "id": "nathan", "name": "Nathan" }, …] }`
+y el componente las ofrece en su selector. Los `id` deben cumplir `[a-z0-9-]` (minúsculas, números y
+guiones) porque `VoiceId` los valida; los que no cumplan se ignoran. Si el endpoint no existe o falla,
+el motor usa la lista declarada en su opción `voices` (por defecto `default`) y todo sigue funcionando.
+El servidor de referencia publica la lista de `VOICES`; ver su
+[README](../../examples/moss-server/README.md). Con dos o más voces, el elemento muestra un selector
+y el atributo `voice` elige una de ellas. Con `BACKEND=upstream`, el `id` se reenvía tal cual al
+upstream: debe ser una voz que ese servidor acepte (MOSS-TTS-Nano usa nombres como `Nathan`, que no
+pasan `[a-z0-9-]`; hoy haría falta un mapeo).
 
 ## 2. Probar con el servidor de referencia
 
