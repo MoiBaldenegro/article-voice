@@ -1,45 +1,69 @@
-# Arquitectura (resumen operativo)
+# Arquitectura
 
-Resumen para agentes. Fuente de verdad: [SAD](03-arquitectura/sad.md), [ADRs](03-arquitectura/adr/README.md),
-[arquitectura interna](05-estandares/arquitectura-interna.md) y [visión](01-producto/vision.md).
+Estado del código en main, revisión del #62 (2026-11-29). El diseño de referencia está en el
+[SAD](03-arquitectura/sad.md), los [ADRs](03-arquitectura/adr/README.md) y la
+[arquitectura interna](05-estandares/arquitectura-interna.md).
 
-## Qué es
-Custom Element `<article-voice>` (ESM, solo navegador) que detecta el artículo de la página y lo lee con
-voz neuronal MOSS-TTS-Nano generada por el servidor del propio sitio (`moss-server`, `POST /v1/audio/speech`),
-con respaldo automático a `speechSynthesis` (`web-speech`) y aviso visible. `moss-browser` (MOSS en el
-navegador) es experimental y opt-in: no cumple RTF<1 (mejor 1,18 en WASM+worker; ADR-0018). Cero dependencias
-de runtime salvo onnxruntime-web diferido para el motor experimental (ADR-0010, ADR-0015).
+## Componentes
 
-## Stack
-TypeScript estricto, pnpm, tsup (ESM + bundle CDN), Jest (unitarias), Playwright (navegador real, ADR-0017),
-ESLint con reglas de capas, Prettier, API Extractor, Changesets, publint/attw, size-limit. Hexagonal (ADR-0002). Node >= 22.
+- **Núcleo hexagonal.** Detecta y segmenta artículos, normaliza texto en es/en, estima la duración,
+  selecciona el motor y coordina la narración, la síntesis anticipada y el cursor. Define los puertos
+  que implementan los adaptadores; el dominio funciona sin DOM.
+- **Elemento web.** `<article-voice>` registra sus controles en Shadow DOM. Expone atributos, métodos
+  y eventos, presenta mensajes en es/en y conecta resaltado, preferencias de voz y velocidad
+  persistidas en `localStorage` y controles de Media Session.
+- **Adaptadores de navegador.** `DomArticleSource` lee la página; `HighlightApiHighlighter` usa CSS
+  Custom Highlight; `WebAudioOutput` reproduce PCM mediante AudioWorklet. El sondeo HTTP se ejecuta
+  al elegir motor. La composición inyecta estos adaptadores y los motores.
+- **Motores.** `auto` selecciona `moss-server` si responde el servidor configurado y emplea
+  `web-speech` como respaldo según la configuración. El primero transmite PCM desde
+  `POST /v1/audio/speech` y descubre IDs en `GET /v1/audio/voices`. El segundo sintetiza con las voces
+  locales de `speechSynthesis`. El prototipo MOSS en navegador vive en `spikes/`. La composición
+  publicada instancia Web Speech ante una solicitud explícita de `moss-browser`, aunque la
+  selección reporta `moss-browser`. La discrepancia se sigue en el [backlog](backlog.md).
 
-## Estructura
-```
-libs/reader/src/core/{domain,application}   # núcleo puro: detector, normalizador, segmentador, Narration, casos de uso, puertos
-libs/reader/src/{index.ts,core-api.ts}      # index = elemento + registro; core-api = API del núcleo
-libs/reader/src/ui/                         # ArticleVoiceElement, i18n es/en (no importa infrastructure)
-libs/reader/src/infrastructure/             # DomArticleSource, WebAudioOutput, motores (moss-server, web-speech, SelectEngine)
-libs/reader/src/compose.ts                  # cableado real
-test/{package,landing,audio,a11y}/          # pruebas Playwright
-etc/article-voice.api.md                    # API pública (api:check)
-spikes/t000-moss-browser/                   # spike desechable; informe en docs/03-arquitectura/spikes
-```
+## Stack y estructura
 
-## Estado (2026-11-21)
-Hecho: esqueleto, detección, normalización, segmentación, narración, motores `moss-server` y `web-speech`,
-`SelectEngine` con respaldo, `WebAudioOutput`, elemento con estados/i18n/a11y, CI y release (publicación npm
-opt-in), landing con audio. Falta para el MVP 0.1.0: README real, prueba de integración extremo a extremo
-con servidor falso, resaltado de la frase, preferencias de velocidad/voz, comunidad (Dependabot), demo.
+Node.js ≥22 y pnpm 10 para desarrollo. TypeScript estricto, ESM y Web Components sin dependencias de
+runtime. tsup genera `dist/index.js` y `dist/index.d.ts`. El mismo módulo ESM se sirve por CDN.
+Jest/ts-jest cubre unidades y contratos, Playwright con Chromium cubre integraciones en navegador,
+y ESLint, Prettier, API Extractor, publint, ATTW y size-limit verifican código y paquete.
+
+| Ruta | Responsabilidad |
+| --- | --- |
+| `libs/reader/src/core/{domain,application}/` | Dominio, puertos y casos de uso. |
+| `libs/reader/src/index.ts`, `core-api.ts` | Entrada ESM con autorregistro del elemento y exportaciones del núcleo. |
+| `src/ui/`, `src/compose.ts` | Elemento, traducciones, preferencias y composición. La UI consume el núcleo por su API. |
+| `src/infrastructure/` | Adaptadores de DOM, audio, red, dispositivo y síntesis. |
+| `test/`, `etc/article-voice.api.md` | Pruebas de navegador y referencia versionada de la API pública. |
+| `examples/`, `scripts/moss-e2e/` | Ejemplos HTML/React/Astro, servidor de referencia y prueba con MOSS real. |
+| `docs/04-diseno/ui/landing/`, `scripts/build-landing.sh` | Fuente y construcción de la demo estática. |
+| `spikes/t000-moss-browser/` | Prototipo con ONNX Runtime Web y mediciones del motor en navegador. |
+| `.github/workflows/` | CI, Release con Changesets y npm Trusted Publishing, Nightly opt-in y Pages. |
 
 ## Cómo correr y probar
+
+```sh
+pnpm install --frozen-lockfile
+pnpm verify
+pnpm build
+pnpm exec playwright install chromium
+pnpm test:package
+pnpm test:e2e
+pnpm test:a11y
+pnpm test:audio
+pnpm test:landing
 ```
-pnpm install
-pnpm verify        # typecheck + lint + prettier --check + jest
-pnpm build         # dist/index.js + d.ts
-pnpm api:check     # API pública (pnpm api:extract para regenerar y commitear)
-pnpm test:package  # Playwright: paquete sin bundler (requiere `playwright install chromium`)
-pnpm test:audio / test:a11y / test:landing
-pnpm size
-```
-Spike: ver `spikes/t000-moss-browser/README.md`.
+
+`pnpm verify` ejecuta TypeScript, ESLint, Prettier y Jest. `pnpm test:package` construye y prueba el
+paquete en HTML y con Vite. Ejecuta `pnpm test:examples` para levantar React y Astro y
+`pnpm api:check`, `pnpm package:lint` y `pnpm size` para verificar la distribución.
+
+Para usar el componente en una página, sigue la instalación y el snippet del [README](../README.md).
+Para sintetizar con un servidor propio, sigue la [guía de moss-server](07-operacion/moss-server.md),
+que incluye el arranque del servidor y las dependencias de `pnpm test:moss-real`. La demo estática
+se genera con `sh scripts/build-landing.sh _site`; se abre `_site/index.html` en el navegador.
+
+Release se ejecuta en main. Pages espera un Release exitoso, verifica el módulo de jsDelivr antes de
+desplegar y prueba la URL publicada después del despliegue. Consulta el
+[runbook de publicación](07-operacion/runbooks.md) y el [estado de la entrega](backlog.md).
