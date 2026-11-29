@@ -8,9 +8,18 @@ import {
 } from './WebSpeechEngine.js';
 
 const VOICES: SystemVoice[] = [
-  { name: 'Sabina', voiceURI: 'sabina', lang: 'es-MX' },
-  { name: 'Zira', voiceURI: 'zira', lang: 'en-US' },
+  { name: 'Sabina', voiceURI: 'sabina', lang: 'es-MX', localService: true, default: false },
+  { name: 'Zira', voiceURI: 'zira', lang: 'en-US', localService: true, default: false },
 ];
+
+const localVoice = (name: string, extra: Partial<SystemVoice> = {}): SystemVoice => ({
+  name,
+  voiceURI: name,
+  lang: 'es-MX',
+  localService: true,
+  default: false,
+  ...extra,
+});
 
 class FakeSynthesis implements SpeechSynthesisLike {
   spoken: UtteranceLike[] = [];
@@ -78,9 +87,50 @@ describe('WebSpeechEngine', () => {
   });
 
   it('prioriza las voces del idioma indicado', async () => {
-    const e = make(new FakeSynthesis(), { language: 'en' });
+    const e = make(new FakeSynthesis([...VOICES, localVoice('Paulina (Premium)')]), {
+      language: 'en',
+    });
     await e.prepare();
-    expect(e.voices()).toHaveLength(1);
+    expect(e.voices().map((v) => v.value)).toEqual(['zira-en-us']);
+  });
+
+  it('prioriza la variante mejorada sin cambiar los IDs de voces con nombres repetidos', async () => {
+    const standard = localVoice('Paulina', { default: true });
+    const premium = localVoice('Paulina', { voiceURI: 'com.example.premium.paulina' });
+    const s = new FakeSynthesis([standard, premium]);
+    const e = make(s, { language: 'es' });
+    await e.prepare();
+    expect(e.voices().map((v) => v.value)).toEqual(['paulina-es-mx-2', 'paulina-es-mx']);
+    for await (const chunk of e.synthesize('Hola', VoiceId.of('paulina-es-mx'))) void chunk;
+    expect(s.spoken[0]?.voice).toBe(standard);
+  });
+
+  it('si no hay una variante mejorada, usa primero la predeterminada del navegador', async () => {
+    const e = make(
+      new FakeSynthesis([localVoice('Sabina'), localVoice('Paulina', { default: true })]),
+    );
+    await e.prepare();
+    expect(e.voices().map((v) => v.value)).toEqual(['paulina-es-mx', 'sabina-es-mx']);
+  });
+
+  it('conserva el respaldo en otro idioma cuando solo hay voces locales de otros idiomas', async () => {
+    const s = new FakeSynthesis([
+      localVoice('Paulina (Natural)', { localService: false }),
+      localVoice('Zira', { lang: 'en-US' }),
+    ]);
+    const e = make(s, { language: 'es' });
+    await e.prepare();
+    expect(e.voices().map((v) => v.value)).toEqual(['zira-en-us']);
+  });
+
+  it('conserva el ID de una voz local aunque se oculte una voz remota con el mismo nombre', async () => {
+    const s = new FakeSynthesis([
+      localVoice('Paulina', { localService: false }),
+      localVoice('Paulina'),
+    ]);
+    const e = make(s);
+    await e.prepare();
+    expect(e.voices().map((v) => v.value)).toEqual(['paulina-es-mx-2']);
   });
 
   it('sin speechSynthesis → AV_ENGINE_UNAVAILABLE', async () => {
@@ -102,6 +152,25 @@ describe('WebSpeechEngine', () => {
   it('sin voces tras la espera → AV_ENGINE_UNAVAILABLE', async () => {
     const e = make(new FakeSynthesis([]), { voicesTimeoutMs: 5 });
     await expect(e.prepare()).rejects.toMatchObject({ code: 'AV_ENGINE_UNAVAILABLE' });
+  });
+
+  it('sigue esperando si el navegador solo ha cargado voces remotas', async () => {
+    const remote = localVoice('Paulina (Natural)', { localService: false });
+    const s = new FakeSynthesis([remote]);
+    const e = make(s);
+    const p = e.prepare();
+    s.fireVoicesChanged();
+    s.voices = [remote, localVoice('Sabina')];
+    s.fireVoicesChanged();
+    await p;
+    expect(e.voices().map((v) => v.value)).toEqual(['sabina-es-mx']);
+  });
+
+  it('si solo hay voces remotas al vencer el plazo, emite AV_ENGINE_UNAVAILABLE', async () => {
+    const s = new FakeSynthesis([localVoice('Paulina (Natural)', { localService: false })]);
+    await expect(make(s, { voicesTimeoutMs: 5 }).prepare()).rejects.toMatchObject({
+      code: 'AV_ENGINE_UNAVAILABLE',
+    });
   });
 
   it('abortar mientras habla cancela la voz y rechaza con AV_ABORTED', async () => {

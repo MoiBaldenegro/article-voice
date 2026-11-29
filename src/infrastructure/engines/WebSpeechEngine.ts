@@ -15,6 +15,8 @@ export interface SystemVoice {
   readonly name: string;
   readonly voiceURI: string;
   readonly lang: string;
+  readonly localService: boolean;
+  readonly default: boolean;
 }
 
 export interface UtteranceLike {
@@ -54,6 +56,19 @@ const aborted = (): AbortedError =>
   new AbortedError('AV_ABORTED', 'Operation aborted', { recoverable: true });
 
 const SILENCE: AudioChunk = { samples: new Float32Array(1), sampleRate: 24000 };
+
+function voicePriority(voice: SystemVoice): number {
+  // Web Speech no expone una medida de calidad. Algunos proveedores identifican sus variantes
+  // mejoradas en el nombre o en el URI.
+  const enhanced = /\b(?:premium|enhanced|natural|neural)\b/i.test(
+    `${voice.name} ${voice.voiceURI}`,
+  );
+  return 2 * Number(enhanced) + Number(voice.default);
+}
+
+function hasLocalVoice(voices: readonly SystemVoice[]): boolean {
+  return voices.some((voice) => voice.localService);
+}
 
 function slug(voice: SystemVoice): string {
   const base = `${voice.name}-${voice.lang}`
@@ -104,18 +119,25 @@ export class WebSpeechEngine implements SpeechEngine {
     if (this.ready) return;
 
     let voices = synthesis.getVoices();
-    if (voices.length === 0) voices = await this.waitForVoices(synthesis, signal);
+    if (!hasLocalVoice(voices)) voices = await this.waitForVoices(synthesis, signal);
     if (signal?.aborted || this.disposed) throw aborted();
-    if (voices.length === 0) throw this.unavailable('No hay voces del sistema instaladas');
+    if (!hasLocalVoice(voices)) throw this.unavailable('No hay voces locales disponibles');
 
     const preferred =
       this.language === undefined
         ? voices
         : voices.filter((v) => v.lang.toLowerCase().split(/[-_]/)[0] === this.language);
+    const byId = new Map<string, SystemVoice>();
+    // Asigna IDs en el orden original, incluso si una voz remota reservaba el mismo ID.
+    for (const v of hasLocalVoice(preferred) ? preferred : voices) {
+      const base = slug(v);
+      let id = base;
+      for (let n = 2; byId.has(id); n++) id = `${base.slice(0, 56)}-${n}`;
+      byId.set(id, v);
+    }
+    const local = [...byId].filter(([, voice]) => voice.localService);
     this.byId.clear();
-    for (const v of preferred.length > 0 ? preferred : voices) {
-      let id = slug(v);
-      for (let n = 2; this.byId.has(id); n++) id = `${slug(v).slice(0, 56)}-${n}`;
+    for (const [id, v] of local.sort((a, b) => voicePriority(b[1]) - voicePriority(a[1]))) {
       this.byId.set(id, v);
     }
     this.ready = true;
@@ -177,15 +199,20 @@ export class WebSpeechEngine implements SpeechEngine {
     signal?: AbortSignal,
   ): Promise<SystemVoice[]> {
     return new Promise((resolve) => {
-      const timer = setTimeout(() => done(), this.voicesTimeoutMs);
-      const done = (): void => {
-        clearTimeout(timer);
-        synthesis.removeEventListener?.('voiceschanged', done);
-        signal?.removeEventListener('abort', done);
-        resolve(synthesis.getVoices());
+      const timer = setTimeout(() => finish(synthesis.getVoices()), this.voicesTimeoutMs);
+      const onChange = (): void => {
+        const voices = synthesis.getVoices();
+        if (hasLocalVoice(voices)) finish(voices);
       };
-      synthesis.addEventListener?.('voiceschanged', done);
-      signal?.addEventListener('abort', done, { once: true });
+      const onAbort = (): void => finish([]);
+      const finish = (voices: SystemVoice[]): void => {
+        clearTimeout(timer);
+        synthesis.removeEventListener?.('voiceschanged', onChange);
+        signal?.removeEventListener('abort', onAbort);
+        resolve(voices);
+      };
+      synthesis.addEventListener?.('voiceschanged', onChange);
+      signal?.addEventListener('abort', onAbort, { once: true });
     });
   }
 

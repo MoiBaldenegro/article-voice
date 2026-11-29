@@ -46,6 +46,11 @@ Sin bundler (módulo ES desde un CDN, una vez publicado el paquete):
 Sin `server-url` el componente lee con la voz del sistema. Un artículo concreto se indica con
 `for="id"` o `target="selector"`.
 
+`web-speech` ofrece las voces locales que el navegador tenga disponibles y prioriza las del idioma
+del artículo. Por defecto elige una variante identificada como Premium, Enhanced, Natural o Neural
+cuando existe. Si no hay una variante mejorada, prioriza la voz predeterminada del navegador entre
+las voces disponibles. Una selección guardada o un atributo `voice` válido puede cambiar esa elección.
+
 ### Atributos principales
 
 | Atributo | Valores | Por defecto | Descripción |
@@ -55,7 +60,7 @@ Sin `server-url` el componente lee con la voz del sistema. Un artículo concreto
 | `fallback` | `web-speech` \| `none` | `web-speech` | Respaldo si falla el motor |
 | `for` / `target` | id / selector CSS | — | Artículo explícito |
 | `lang` | BCP 47 | del artículo | Fuerza el idioma |
-| `voice` | id de voz del servidor | la primera disponible | Voz (con `moss-server`, de las que publique `GET /v1/audio/voices`) |
+| `voice` | id de voz | la primera disponible en el motor | Voz local del navegador o voz publicada por `GET /v1/audio/voices` con `moss-server` |
 | `rate` | 0.75–2.0 | 1 | Velocidad |
 | `min-words` | entero | 120 | Mínimo de palabras para ofrecer el botón |
 

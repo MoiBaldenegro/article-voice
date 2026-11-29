@@ -57,3 +57,5 @@ Agrega entradas cortas y fechadas; no borres las de otros salvo que ya no sean c
 - 2026-11-29: #57 Release llegó a `changeset version` y GitHub rechazó el PR. `pull-requests: write` en YAML y «Allow GitHub Actions to create and approve pull requests» en Settings → Actions → General → Workflow permissions son requisitos distintos. El segundo requiere un administrador. Recuperación en RB-04.
 
 - 2026-11-29: #57 resuelto. MoiBaldenegro confirmó que Release quedó en verde tras el reintento. El procedimiento permanece en RB-04 y el workflow conserva sus permisos y pasos.
+
+- 2026-11-29: #59 hecho. `WebSpeechEngine` solo ofrece voces con `localService`, conforme a RNF-PRIV-01. Dentro del idioma del artículo prioriza Premium/Enhanced/Natural/Neural como heurística sobre nombre o URI, luego `default`. Los IDs se asignan antes de filtrar voces remotas y ordenar para conservar la selección guardada. `<article-voice>` ya usa la primera voz disponible cuando no hay selección válida.
