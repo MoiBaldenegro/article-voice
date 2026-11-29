@@ -12,7 +12,7 @@ ejemplos por framework (T-056, probados con `pnpm test:examples`), T-035 (medido
 
 ## Pendiente humano (no bloquea el MVP)
 - Proteger `main` (Settings → Branches).
-- Configurar npm Trusted Publishing y activar `NPM_PUBLISH_ENABLED=true` para publicar.
+- Configurar npm Trusted Publishing para Release. La variable `NPM_PUBLISH_ENABLED=true` corresponde a Nightly.
 - Verificar `moss-server` con pesos reales de MOSS-TTS-Nano (la guía solo se probó con servidor falso).
 
 ## Después (post 0.1.0)

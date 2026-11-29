@@ -1,13 +1,8 @@
 name: Landing (GitHub Pages)
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - docs/04-diseno/ui/landing/**
-      - scripts/build-landing.sh
-      - test/landing/**
-      - .github/workflows/pages.yml
+  # Release se ejecuta en cada push a main. Esperar a su resultado evita que
+  # Pages compruebe el CDN mientras npm todavía está publicando la versión.
   workflow_run:
     workflows: [Release]
     branches: [main]

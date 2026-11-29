@@ -1,8 +1,8 @@
 <title>article-voice · Que cualquier artículo se pueda escuchar</title>
 <meta name="theme-color" content="#070716">
-<meta name="description" content="Componente web que detecta el artículo de la página y lo lee en voz alta. Voz neuronal MOSS-TTS-Nano desde tu propio servidor o la voz del sistema. Publicado en npm como article-voice 0.1.0.">
+<meta name="description" content="Componente web que detecta el artículo de la página y lo lee en voz alta. Elige voces MOSS-TTS-Nano de tu servidor o voces locales del navegador con article-voice 0.2.0.">
 <meta property="og:title" content="article-voice · Que cualquier artículo se pueda escuchar">
-<meta property="og:description" content="Un elemento HTML que lee el artículo de tu página en voz alta. Publicado en npm como article-voice 0.1.0.">
+<meta property="og:description" content="article-voice 0.2.0 lee el artículo de tu página con voces de tu servidor MOSS o voces locales del navegador.">
 <meta property="og:type" content="website">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -253,14 +253,14 @@ footer p { max-width: 65ch; }
           <a class="btn" href="#integrar">Instalar</a>
         </div>
         <div class="trust" role="group" aria-label="Publicación y mantenimiento">
-          <a href="https://www.npmjs.com/package/article-voice/v/0.1.0">npm 0.1.0</a>
+          <a href="https://www.npmjs.com/package/article-voice/v/0.2.0">npm 0.2.0</a>
           <a href="https://github.com/MoiBaldenegro/article-voice/blob/main/LICENSE">MIT</a>
           <a href="https://github.com/MoiBaldenegro/article-voice/actions/workflows/ci.yml"><img src="https://github.com/MoiBaldenegro/article-voice/actions/workflows/ci.yml/badge.svg?branch=main" width="68" height="20" alt="Estado de CI"></a>
         </div>
         <div class="snippet">
           <div class="snippet-head"><span class="label">Instalar en cualquier página</span><button class="copy" id="copy-snippet" type="button">Copiar</button></div>
 <pre id="snippet-code" tabindex="0" aria-label="Instalación por CDN"><span class="tag">&lt;script</span> <span class="attr">type</span>=<span class="str">"module"</span>
-  <span class="attr">src</span>=<span class="str">"https://cdn.jsdelivr.net/npm/article-voice@0.1.0/dist/index.js"</span><span class="tag">&gt;&lt;/script&gt;</span>
+  <span class="attr">src</span>=<span class="str">"https://cdn.jsdelivr.net/npm/article-voice@0.2.0/dist/index.js"</span><span class="tag">&gt;&lt;/script&gt;</span>
 
 <span class="tag">&lt;article-voice&gt;&lt;/article-voice&gt;</span></pre>
         </div>
@@ -352,7 +352,6 @@ pnpm add article-voice</code></pre>
     <div class="wrap">
       <div class="sec-head">
         <h2>Qué trae la 0.2.0</h2>
-        <p class="muted">La versión 0.2.0 está pendiente de publicación en npm.</p>
       </div>
       <div class="features">
         <div class="feature"><h3>Varias voces en tu servidor</h3><p>El componente descubre las voces de <code>moss-server</code> en <code>GET /v1/audio/voices</code> y muestra el selector cuando hay dos o más.</p></div>
@@ -406,9 +405,9 @@ pnpm add article-voice</code></pre>
           </tr>
           <tr role="row">
             <th role="rowheader" scope="row">web-speech <span class="chip">respaldo</span></th>
-            <td role="cell"><span class="cell-label" aria-hidden="true">Dónde se genera la voz</span>Servicio de voz del navegador o del sistema</td>
+            <td role="cell"><span class="cell-label" aria-hidden="true">Dónde se genera la voz</span>Voces locales del navegador o del sistema</td>
             <td role="cell"><span class="cell-label" aria-hidden="true">Descarga del visitante</span>Ningún modelo de article-voice</td>
-            <td role="cell"><span class="cell-label" aria-hidden="true">Destino del texto</span>Depende de la voz del sistema en la 0.1.0</td>
+            <td role="cell"><span class="cell-label" aria-hidden="true">Destino del texto</span>El dispositivo del visitante</td>
           </tr>
           <tr role="row">
             <th role="rowheader" scope="row">moss-browser <span class="chip">prototipo</span></th>
@@ -465,7 +464,7 @@ pnpm add article-voice</code></pre>
     <div class="wrap">
       <div class="sec-head">
         <h2>Estado del proyecto</h2>
-        <p class="muted"><a href="https://www.npmjs.com/package/article-voice/v/0.1.0">article-voice 0.1.0</a> está publicado en npm. Un RTF de 1 equivale a generar un segundo de audio en un segundo.</p>
+        <p class="muted">Un RTF de 1 equivale a generar un segundo de audio en un segundo.</p>
       </div>
       <div class="status">
         <div>
@@ -493,7 +492,7 @@ pnpm add article-voice</code></pre>
         <details class="faq"><summary>¿En qué idiomas lee?</summary><p>La preparación del texto y la interfaz están orientadas a artículos en español e inglés.</p></details>
         <details class="faq"><summary>¿Puedo ofrecer varias voces?</summary><p>El selector aparece cuando hay dos o más voces disponibles. La versión 0.2.0 añade el descubrimiento de voces de <code>moss-server</code> y prioriza las voces locales mejoradas en <code>web-speech</code>.</p></details>
         <details class="faq"><summary>¿Qué navegadores soporta?</summary><p>Chrome, Edge y Firefox en sus dos últimas versiones y Safari 17 o posterior. Con <span class="mono">moss-server</span> basta cualquiera que reproduzca audio; la voz del sistema depende de la API Web Speech del navegador. <span class="mono">moss-browser</span> pide WebGPU o WebAssembly y, hoy, un equipo potente.</p></details>
-        <details class="faq"><summary>¿Puedo usarlo sin montar un servidor?</summary><p>Sí. El componente sin <code>server-url</code> lee con la voz del sistema. Para escuchar MOSS puedes probar la demo con audio pregenerado o conectar tu propio servidor.</p></details>
+        <details class="faq"><summary>¿Puedo usarlo sin montar un servidor?</summary><p>Sí, si tu navegador dispone de voces locales. El componente las usa cuando omites <code>server-url</code>. Para escuchar MOSS puedes probar la demo con audio pregenerado o conectar tu propio servidor.</p></details>
         <details class="faq"><summary>¿Las voces imitan a personas reales?</summary><p>No. El paquete no incluye voces clonadas de personas o personajes reconocibles. Las voces se grabarán con el consentimiento de quien presta su voz.</p></details>
         <details class="faq"><summary>¿Es oficial de OpenMOSS?</summary><p>No. Es un proyecto independiente que usa el modelo MOSS-TTS-Nano, publicado por OpenMOSS bajo licencia Apache-2.0, con su atribución.</p></details>
       </div>

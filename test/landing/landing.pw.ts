@@ -101,23 +101,23 @@ test('si el audio no carga, la demo lo indica y cae a web-speech', async ({ page
   await page.waitForFunction(() => (window as any).__spoken.length > 0);
 });
 
-test('la landing ofrece la versión publicada y anuncia las novedades pendientes', async ({
-  page,
-}) => {
+test('la landing ofrece la 0.2.0 y explica las novedades de voz', async ({ page }) => {
   await page.goto(url);
   const code = await page.locator('#snippet-code').innerText();
-  expect(code).toContain('https://cdn.jsdelivr.net/npm/article-voice@0.1.0/dist/index.js');
-  await expect(page.getByRole('link', { name: 'npm 0.1.0', exact: true })).toHaveAttribute(
+  expect(code).toContain('https://cdn.jsdelivr.net/npm/article-voice@0.2.0/dist/index.js');
+  await expect(page.getByRole('link', { name: 'npm 0.2.0', exact: true })).toHaveAttribute(
     'href',
-    'https://www.npmjs.com/package/article-voice/v/0.1.0',
+    'https://www.npmjs.com/package/article-voice/v/0.2.0',
   );
   await expect(page.getByRole('heading', { name: 'Empieza en 1 minuto' })).toBeVisible();
   const release = page.locator('#incluye');
   await expect(release.getByRole('heading', { name: 'Qué trae la 0.2.0' })).toBeVisible();
-  await expect(release).toContainText('La versión 0.2.0 está pendiente de publicación en npm.');
   await expect(release.getByText('GET /v1/audio/voices', { exact: true })).toBeVisible();
   await expect(release.getByRole('heading', { name: 'Voces locales mejoradas' })).toBeVisible();
   await expect(release).toContainText('del idioma del artículo');
+  const webSpeech = page.getByRole('row').filter({ hasText: 'web-speech' });
+  await expect(webSpeech).toContainText('Voces locales del navegador o del sistema');
+  await expect(webSpeech).toContainText('El dispositivo del visitante');
 });
 
 test('el módulo del snippet está disponible en el CDN antes del despliegue', async ({

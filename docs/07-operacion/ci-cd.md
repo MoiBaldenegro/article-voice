@@ -38,7 +38,10 @@ flowchart LR
   (sube versiones y escribe el CHANGELOG).
 - Al fusionar ese PR: build, `npm publish --provenance --access public` con **OIDC** (permisos
   `id-token: write`, sin token), tag `vX.Y.Z` y GitHub Release con las notas.
+- Para una versión ya preparada, como la 0.2.0, integrar la PR en `main` activa el mismo paso de
+  publicación. Release habilita su propio comando de publicación en el workflow.
 - Prueba de humo: en un job limpio, `npm install <paquete>@X.Y.Z` y ejecutar el ejemplo del README.
+- Pages se ejecuta tras un Release exitoso y espera a que jsDelivr sirva el módulo fijado en el snippet.
 
 ## Endurecimiento del pipeline
 
@@ -51,7 +54,7 @@ flowchart LR
 
 Corre `verify`, `api:check` y `size`. Si hay changesets pendientes, publica una versión snapshot
 (`0.0.0-nightly-AAAAMMDD…`) con la etiqueta `next`, vía Trusted Publishing y provenance. Sin changesets
-pendientes no publica nada.
+pendientes no publica nada. Nightly requiere además la variable `NPM_PUBLISH_ENABLED=true`.
 
 ## Cómo publicar `0.0.1-next.0` (primera prerelease)
 

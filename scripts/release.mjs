@@ -1,5 +1,5 @@
-// Publica en npm solo si el dueño del paquete lo activó explícitamente.
-// Activar: variable del repositorio NPM_PUBLISH_ENABLED=true (y Trusted Publishing configurado en npm).
+// El workflow Release habilita la publicación tras integrar los cambios en main.
+// Una ejecución local requiere habilitarla explícitamente.
 /* eslint-disable no-console, no-undef */
 import { spawnSync } from 'node:child_process';
 

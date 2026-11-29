@@ -63,3 +63,5 @@ Agrega entradas cortas y fechadas; no borres las de otros salvo que ya no sean c
 - 2026-11-29: #60. La 0.2.0 ya estaba versionada en `main`. Pages valida la URL exacta del snippet en jsDelivr antes del deploy y se activa de nuevo al completar Release con éxito. Para verificar packaging cuando el sandbox Windows bloquea esbuild, Vite genera el ESM y `tsup` con `config: false` y `dts.only: true` genera las declaraciones. El build estándar se verifica en CI.
 
 - 2026-11-29: #61. npm aún tenía `latest=0.1.0` y jsDelivr rechazaba la 0.2.0. Landing y README fijan la 0.1.0 mientras se publica la 0.2.0 (#60). Para cambiar el pin, confirma HTTP 200 en la URL exacta de `dist/index.js` en jsDelivr y ejecuta `pnpm test:landing` con `LANDING_CHECK_CDN=1`.
+
+- 2026-11-29: #60 retomado. El merge a main autoriza la publicación estable en Release, que pasa NPM_PUBLISH_ENABLED=true al comando. Nightly conserva su opt-in independiente. Pages se activa tras Release exitoso y mantiene la comprobación de la URL exacta del CDN; así se evita la carrera del trigger push de Pages. `pnpm changeset publish-plan` permite verificar el candidato sin publicar.

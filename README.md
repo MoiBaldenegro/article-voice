@@ -11,13 +11,13 @@ artículo de la página y lo lee en voz alta. Funciona con cualquier framework o
 | Motor (`engine`) | Estado | Qué hace |
 | --- | --- | --- |
 | `moss-server` | **Recomendado** | Voz neuronal [MOSS-TTS-Nano](https://github.com/OpenMOSS/MOSS-TTS-Nano) generada por **tu propio servidor**, compatible con OpenAI `/v1/audio/speech`. El visitante no descarga nada. Requiere `server-url`. Guía: [levantar tu servidor](docs/07-operacion/moss-server.md) y [ejemplo](examples/moss-server). |
-| `web-speech` | Respaldo | La voz del sistema (`speechSynthesis`). Sin servidor ni descargas; la calidad y los idiomas dependen del dispositivo. |
+| `web-speech` | Respaldo | Voces locales del sistema (`speechSynthesis`). La calidad y los idiomas dependen del dispositivo. |
 | `moss-browser` | **Experimental, opt-in** | MOSS en el navegador del visitante. Hoy no llega a tiempo real (RTF 1,93 en WASM; ver ADR-0018) y descarga cientos de MiB. Solo se usa si lo pides con `engine="moss-browser"`; `auto` nunca lo elige. |
 
 Con `engine="auto"` (por defecto) se usa `moss-server` si hay `server-url` y responde; si no, se
 usa la voz del sistema y el componente lo indica (evento `article-voice:fallback`). Con
-`moss-server`, el texto va al servidor que configuras. Con `web-speech`, su destino depende
-de la voz del sistema en la 0.1.0. La 0.2.0 limita el motor a voces locales.
+`moss-server`, el texto va al servidor que configuras. Con `web-speech`, el texto se procesa
+en el dispositivo con las voces locales disponibles.
 
 ## Instalar y usar
 
@@ -38,7 +38,7 @@ import 'article-voice'; // registra <article-voice>
 Sin bundler, usa el módulo ES desde el CDN:
 
 ```html
-<script type="module" src="https://cdn.jsdelivr.net/npm/article-voice@0.1.0/dist/index.js"></script>
+<script type="module" src="https://cdn.jsdelivr.net/npm/article-voice@0.2.0/dist/index.js"></script>
 <article-voice server-url="https://tts.example.com"></article-voice>
 ```
 
