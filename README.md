@@ -15,8 +15,9 @@ artículo de la página y lo lee en voz alta. Funciona con cualquier framework o
 | `moss-browser` | **Experimental, opt-in** | MOSS en el navegador del visitante. Hoy no llega a tiempo real (RTF 1,93 en WASM; ver ADR-0018) y descarga cientos de MiB. Solo se usa si lo pides con `engine="moss-browser"`; `auto` nunca lo elige. |
 
 Con `engine="auto"` (por defecto) se usa `moss-server` si hay `server-url` y responde; si no, se
-usa la voz del sistema y el componente lo indica (evento `article-voice:fallback`). El texto solo
-va al servidor que tú configuras, o se queda en el dispositivo; nunca a un tercero.
+usa la voz del sistema y el componente lo indica (evento `article-voice:fallback`). Con
+`moss-server`, el texto va al servidor que configuras. Con `web-speech`, su destino depende
+de la voz del sistema en la 0.1.0. La 0.2.0 limita el motor a voces locales.
 
 ## Instalar y usar
 
@@ -37,14 +38,14 @@ import 'article-voice'; // registra <article-voice>
 Sin bundler, usa el módulo ES desde el CDN:
 
 ```html
-<script type="module" src="https://cdn.jsdelivr.net/npm/article-voice@0.2.0/dist/index.js"></script>
+<script type="module" src="https://cdn.jsdelivr.net/npm/article-voice@0.1.0/dist/index.js"></script>
 <article-voice server-url="https://tts.example.com"></article-voice>
 ```
 
 Sin `server-url` el componente lee con la voz del sistema. Un artículo concreto se indica con
 `for="id"` o `target="selector"`.
 
-`web-speech` ofrece las voces locales que el navegador tenga disponibles y prioriza las del idioma
+En la versión 0.2.0, `web-speech` ofrece las voces locales que el navegador tenga disponibles y prioriza las del idioma
 del artículo. Por defecto elige una variante identificada como Premium, Enhanced, Natural o Neural
 cuando existe. Si no hay una variante mejorada, prioriza la voz predeterminada del navegador entre
 las voces disponibles. Una selección guardada o un atributo `voice` válido puede cambiar esa elección.
@@ -58,7 +59,7 @@ las voces disponibles. Una selección guardada o un atributo `voice` válido pue
 | `fallback` | `web-speech` \| `none` | `web-speech` | Respaldo si falla el motor |
 | `for` / `target` | id / selector CSS | — | Artículo explícito |
 | `lang` | BCP 47 | del artículo | Fuerza el idioma |
-| `voice` | id de voz | la primera disponible en el motor | Voz local del navegador o voz publicada por `GET /v1/audio/voices` con `moss-server` |
+| `voice` | id de voz | la primera disponible en el motor | Voz del navegador o de `moss-server`. La 0.2.0 descubre voces del servidor en `GET /v1/audio/voices`. |
 | `rate` | 0.75–2.0 | 1 | Velocidad |
 | `min-words` | entero | 120 | Mínimo de palabras para ofrecer el botón |
 

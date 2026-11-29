@@ -1,6 +1,6 @@
 # Handoff
 
-- #60 queda en `needs-human`. `main` ya tenía la versión 0.2.0 generada por Changesets. Actualicé la landing y el README para la 0.2.0 y añadí pruebas del snippet y las dos novedades de voz.
-- Pages comprueba el módulo del CDN antes de desplegar y vuelve a ejecutarse después de un Release exitoso en `main`. La comprobación pasó con la 0.1.0 publicada y rechazó la 0.2.0 con HTTP 404. El registro npm aún indica `latest=0.1.0`.
-- `pnpm.cmd verify` pasó con 373 pruebas. Pasaron las 12 pruebas locales de la landing y otras 12 de paquete, accesibilidad y E2E. `pnpm.cmd api:check` no pudo ejecutar el build estándar en este sandbox porque esbuild recibió `Cannot read directory "../../../..": Acceso denegado` al resolver `tsup.config.ts`. Generé ESM con Vite y declaraciones con tsup en modo DTS. Pasaron API Extractor, publint, attw, size-limit y la instalación e importación del tarball local.
-- Siguiente paso: un administrador debe confirmar `NPM_PUBLISH_ENABLED=true` y la configuración de npm Trusted Publishing para `MoiBaldenegro/article-voice`, workflow `release.yml` y entorno `npm-publish`. Con los cambios en `main`, verificar Release, `npm view article-voice dist-tags.latest` y el despliegue de Pages. Si el CDN aún devolvía 404 al terminar Release, reintentar Landing (GitHub Pages) cuando sirva la 0.2.0.
+- #61 resuelto en el código. El registro npm indica `latest=0.1.0`. jsDelivr devuelve HTTP 200 para `article-voice@0.1.0/dist/index.js` y HTTP 404 para la 0.2.0.
+- La landing y el README vuelven a enlazar la versión publicada. La landing presenta las novedades de la 0.2.0 como pendientes de publicación. Pages conserva su prueba real del CDN antes del despliegue.
+- Pasaron `pnpm verify` (373 pruebas) y `pnpm test:landing` con `LANDING_CHECK_CDN=1` (13 pruebas).
+- Siguiente paso: la fábrica integra el cambio y comprueba la corrida de Landing (GitHub Pages) en `main`. El cambio del snippet y de los enlaces a la 0.2.0 corresponde al #60 cuando esa versión esté disponible en npm y jsDelivr.
