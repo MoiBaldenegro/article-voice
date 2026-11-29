@@ -37,7 +37,12 @@ incidentes son versiones rotas, problemas de seguridad o una publicación compro
 
 ## RB-04 · Falla el pipeline de publicación
 
-1. Ver el log del job `release`. Si falló **antes** de `npm publish`, basta con reintentar el job.
+1. Ver el log del job `release`. Si falló **antes** de `npm publish`, corregir el error y reintentar el job.
+   Si `changesets/action` falla al crear el PR con `GitHub Actions is not permitted to create or approve pull requests`,
+   un administrador debe activar **Allow GitHub Actions to create and approve pull requests** en
+   **Settings → Actions → General → Workflow permissions** y guardar el cambio. El job `release` ya
+   solicita `pull-requests: write`. Al reintentar, confirmar que **Release** termina en verde y que
+   **Version Packages** apunta a `main`.
 2. Si falló **después** (tag o release de GitHub), no volver a publicar: completar a mano el tag y el
    release apuntando al commit publicado.
 3. Si npm rechaza por versión ya existente, la versión ya salió: verificar provenance y seguir con el paso 2.
