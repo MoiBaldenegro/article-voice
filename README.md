@@ -3,10 +3,8 @@
 **Que cualquier artículo se pueda escuchar.** Un componente web (`<article-voice>`) que detecta el
 artículo de la página y lo lee en voz alta. Funciona con cualquier framework o sin ninguno.
 
-> **Estado: 0.1.0 (pre-lanzamiento).** El paquete aún no se ha publicado en npm: la publicación la
-> hace el dueño del repositorio (ver [CONTRIBUTING.md](CONTRIBUTING.md)). Mientras tanto se puede
-> construir desde el código fuente (ver [Desarrollo](#desarrollo)). Ver
-> [docs/README.md](docs/README.md) y el [backlog](docs/08-tareas/backlog.md).
+> Consulta la [versión disponible en npm](https://www.npmjs.com/package/article-voice) y las
+> [novedades de cada versión](CHANGELOG.md).
 
 ## Motores de voz
 
@@ -36,10 +34,10 @@ import 'article-voice'; // registra <article-voice>
 <article-voice server-url="https://tts.example.com"></article-voice>
 ```
 
-Sin bundler (módulo ES desde un CDN, una vez publicado el paquete):
+Sin bundler, usa el módulo ES desde el CDN:
 
 ```html
-<script type="module" src="https://cdn.jsdelivr.net/npm/article-voice@0.1/dist/index.js"></script>
+<script type="module" src="https://cdn.jsdelivr.net/npm/article-voice@0.2.0/dist/index.js"></script>
 <article-voice server-url="https://tts.example.com"></article-voice>
 ```
 

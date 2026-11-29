@@ -101,11 +101,49 @@ test('si el audio no carga, la demo lo indica y cae a web-speech', async ({ page
   await page.waitForFunction(() => (window as any).__spoken.length > 0);
 });
 
-test('el snippet de instalación apunta al paquete publicado en npm', async ({ page }) => {
+test('la landing anuncia las novedades y ofrece la instalación de la 0.2.0', async ({ page }) => {
   await page.goto(url);
   const code = await page.locator('#snippet-code').innerText();
-  expect(code).toContain('https://cdn.jsdelivr.net/npm/article-voice@0.1.0/dist/index.js');
+  expect(code).toContain('https://cdn.jsdelivr.net/npm/article-voice@0.2.0/dist/index.js');
+  await expect(page.getByRole('link', { name: 'npm 0.2.0', exact: true })).toHaveAttribute(
+    'href',
+    'https://www.npmjs.com/package/article-voice/v/0.2.0',
+  );
   await expect(page.getByRole('heading', { name: 'Empieza en 1 minuto' })).toBeVisible();
+  const release = page.locator('#incluye');
+  await expect(release.getByRole('heading', { name: 'Qué trae la 0.2.0' })).toBeVisible();
+  await expect(release.getByText('GET /v1/audio/voices', { exact: true })).toBeVisible();
+  await expect(release.getByRole('heading', { name: 'Voces locales mejoradas' })).toBeVisible();
+  await expect(release).toContainText('del idioma del artículo');
+});
+
+test('el módulo del snippet está disponible en el CDN antes del despliegue', async ({
+  page,
+  request,
+}) => {
+  test.skip(process.env.LANDING_CHECK_CDN !== '1', 'Se comprueba en el workflow de Pages');
+  test.setTimeout(150_000);
+  await page.goto(url);
+  const snippet = await page.locator('#snippet-code').innerText();
+  const cdnUrl = snippet.match(/src="([^"]+)"/)?.[1];
+  expect(cdnUrl, 'El snippet debe incluir la URL del módulo').toBeDefined();
+  await expect
+    .poll(
+      async () => {
+        const response = await request.get(cdnUrl!, { timeout: 5000 });
+        try {
+          return response.status();
+        } finally {
+          await response.dispose();
+        }
+      },
+      {
+        message: `El módulo debe estar publicado en ${cdnUrl}`,
+        timeout: 120_000,
+        intervals: [5000],
+      },
+    )
+    .toBe(200);
 });
 
 for (const width of [320, 360, 390, 768, 1280]) {

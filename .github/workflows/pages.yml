@@ -8,6 +8,10 @@ on:
       - scripts/build-landing.sh
       - test/landing/**
       - .github/workflows/pages.yml
+  workflow_run:
+    workflows: [Release]
+    branches: [main]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -18,10 +22,11 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   deploy:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment:
@@ -37,6 +42,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:landing
+        env:
+          LANDING_CHECK_CDN: '1'
       - uses: actions/configure-pages@v6
       # Los artefactos de intentos anteriores siguen en la misma corrida: si se
       # re-ejecuta, deploy-pages encontraría dos «github-pages» y fallaría.

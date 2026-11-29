@@ -10,13 +10,13 @@ Página pública: <https://moibaldenegro.github.io/article-voice/>
 
 ## Objetivo
 
-Que un desarrollador entienda en un minuto qué hace el componente, lo escuche funcionar y copie las dos líneas para instalarlo, **sin promesas que el código de hoy no cumple**: la voz MOSS la genera `moss-server`, `web-speech` es el respaldo y `moss-browser` es experimental (T-000, ADR-0018). Desde la 0.1.0 el paquete está publicado en npm (`article-voice@0.1.0`), así que la instalación que muestra la página es la real.
+Que un desarrollador entienda en un minuto qué hace el componente, lo escuche funcionar y copie las dos líneas para instalarlo, **sin promesas que el código de hoy no cumple**: la voz MOSS la genera `moss-server`, `web-speech` es el respaldo y `moss-browser` es experimental (T-000, ADR-0018). La landing de la 0.2.0 enlaza la ficha de esa versión en npm y usa su módulo ES en el CDN.
 
 ## Secciones
 
-1. **Héroe y demo.** Accesos a la demo y a la instalación, insignias de npm, MIT y CI, y snippet del CDN fijado a `@0.1.0`. La demo usa seis archivos OGG/Opus pregenerados con MOSS-TTS-Nano. Los controles de estado también ilustran la descarga del prototipo experimental.
+1. **Héroe y demo.** Accesos a la demo y a la instalación, insignias de npm, MIT y CI, y snippet del CDN fijado a `@0.2.0`. La demo usa seis archivos OGG/Opus pregenerados con MOSS-TTS-Nano. Los controles de estado también ilustran la descarga del prototipo experimental.
 2. **Empieza en 1 minuto.** Instalar con npm o pnpm, importar y colocar la etiqueta, y conectar MOSS de forma opcional.
-3. **Qué incluye la 0.1.0 y cómo funciona.** Funciones publicadas y etapas de detección, preparación y lectura.
+3. **Qué trae la 0.2.0 y cómo funciona.** Voces de servidor, voces locales mejoradas y etapas de detección, preparación y lectura.
 4. **Motores.** Comparación de `moss-server`, Web Speech y el prototipo `moss-browser`, con las voces que descubre `GET /v1/audio/voices`. La tabla muestra sus filas como tarjetas a 780 px o menos y conserva sus encabezados para lectores de pantalla.
 5. **Ejemplos y API.** Pestañas HTML, Astro y React enlazadas a `examples/`, además de una referencia breve de atributos, eventos y métodos.
 6. **Estado y recursos.** Resultados con pesos reales de `moss-server`, mediciones del prototipo en navegador, preguntas frecuentes y enlaces a npm, GitHub, changelog y contribución.
@@ -44,7 +44,7 @@ El workflow de Pages ejecuta la suite antes de desplegar y la repite contra la U
 ## Reglas
 
 - Las mediciones de «Estado» provienen de `docs/07-operacion/moss-server.md` y `docs/03-arquitectura/spikes/T-000-informe.md` (§9, T-035).
-- El snippet de instalación apunta a la ruta del paquete publicado y fija la versión completa (`article-voice@0.1.0/dist/index.js`).
+- El snippet de instalación apunta a la ruta del paquete publicado y fija la versión completa (`article-voice@0.2.0/dist/index.js`).
 - No prometer «sin servidores» ni que la voz corre en el navegador mientras ADR-0018 siga en la opción C. La demo reproduce audio pregenerado con MOSS; el aviso bajo el reproductor lo dice.
 - La landing no carga analítica ni cookies (coherente con la promesa de privacidad).
 - Ninguna voz de la demo imita a personas o personajes reales.
@@ -53,3 +53,5 @@ El workflow de Pages ejecuta la suite antes de desplegar y la repite contra la U
 
 - Sustituir la demo simulada por el componente real en la propia página cuando se quiera mostrar el `<article-voice>` publicado en vivo (cargando `dist/index.js` del CDN). Hoy la demo mantiene el audio pregenerado con MOSS para mostrar la calidad de la voz.
 - Las versiones de las acciones de GitHub están fijadas por etiqueta mayor; fijarlas por SHA antes de `1.0.0`.
+
+Pages verifica el módulo del snippet en el CDN antes del deploy. Si la versión aún no está disponible, la corrida se puede reintentar desde **Landing (GitHub Pages)** una vez publicado el paquete. El workflow también vuelve a comprobarlo cuando **Release** termina con éxito en `main`.
