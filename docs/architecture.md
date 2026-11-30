@@ -1,6 +1,6 @@
 # Arquitectura
 
-Estado de `main` tras el #83 (`ce8f622`), revisado en #84 (2026-11-30). El diseño de referencia está en el
+Estado de `main` tras el #85 (`8840a33`), revisado en #86 (2026-11-30). El diseño de referencia está en el
 [SAD](03-arquitectura/sad.md), los [ADRs](03-arquitectura/adr/README.md) y la
 [arquitectura interna](05-estandares/arquitectura-interna.md).
 
@@ -12,7 +12,9 @@ Estado de `main` tras el #83 (`ce8f622`), revisado en #84 (2026-11-30). El dise�
   en pausa, la sesión libera el registro y conserva el error y el cursor para reintentar con Play.
 - **Elemento web.** `<article-voice>` registra sus controles en Shadow DOM. Expone atributos, métodos
   y eventos, presenta mensajes en es/en y conecta resaltado, preferencias de voz y velocidad
-  persistidas en `localStorage` y controles de Media Session. Cada elemento tiene su registro de
+  persistidas en `localStorage` y controles de Media Session. La UI muestra el número de segmento.
+  La estimación de tiempo restante está disponible como `progress.remainingMs` (véase el
+  [backlog](backlog.md)). Cada elemento tiene su registro de
   narración. El turno de reproducción se coordina por documento: al iniciar o reanudar un lector,
   se pausa el anterior con su cursor y se transfieren los controles de Media Session (#76).
 - **Adaptadores de navegador.** `DomArticleSource` lee la página y permite elegir el artículo por ID
@@ -21,7 +23,9 @@ Estado de `main` tras el #83 (`ce8f622`), revisado en #84 (2026-11-30). El dise�
   al elegir motor. La detección DOM se incluye en la entrada y se ejecuta al montar el lector.
   Play carga el controlador de reproducción y las fábricas de motores, resaltado y salida de audio.
   Antes de registrar la sesión, el controlador prepara el motor y consulta las voces de MOSS.
-  La cancelación en ese tramo sigue pendiente (véase el [backlog](backlog.md)).
+  Detener o retirar el lector durante esa espera cancela la preparación con `AbortController`,
+  libera el motor y vuelve a `idle`. La continuación comprueba su señal antes de iniciar la sesión
+  (#85).
 - **Motores.** `auto` selecciona `moss-server` si responde el servidor configurado y emplea
   `web-speech` como respaldo según la configuración. La sesión también puede activar el respaldo
   ante `AV_SERVER_ERROR` antes del primer fragmento PCM. `MossServerEngine` solicita PCM en streaming
@@ -80,7 +84,7 @@ paquete en HTML y con Vite. Ejecuta `pnpm test:examples` para levantar React y A
 `pnpm api:check`, `pnpm package:lint`, `pnpm size` y `pnpm size:esm` para verificar la distribución.
 CI ejecuta `pnpm size:esm` y `pnpm test:package`. El primer comando controla los imports estáticos
 de `dist/index.js` y el segundo registra los módulos solicitados en Chromium hasta
-`article-voice:ready`. Ambos aplican el límite de 15 000 B min+gzip y midieron 14 990 B en #84.
+`article-voice:ready`. Ambos aplican el límite de 15 000 B min+gzip.
 El [informe de rendimiento](06-calidad/rendimiento.md#lector-montado-hasta-ready-83) detalla la
 medición y los módulos diferidos. Jest excluye `temp/` del descubrimiento de suites.
 

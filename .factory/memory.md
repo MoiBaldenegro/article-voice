@@ -131,3 +131,5 @@ Agrega entradas cortas y fechadas; no borres las de otros salvo que ya no sean c
 - 2026-11-30 · #84. `Playback.start()` espera `engine.prepare()` antes de registrar la sesión. Con el GET de voces de MOSS retenido, `stop()` emite `AV_INVALID_NARRATION_TRANSITION` y al liberar el GET se inicia un POST. Retirar el elemento durante el GET también inicia síntesis. El p1 de #84 cubre este tramo; la regresión de #83 cubre detener durante la descarga de los módulos ESM.
 
 - 2026-11-30 · #85. `Playback` posee un `AbortController` mientras prepara el motor para consultar las voces. Detener o desconectar aborta el GET y libera el motor. La continuación comprueba su propia señal antes de crear la sesión, incluso si la preparación devuelve una respuesta tardía. Las regresiones viven en `test/e2e/e2e.pw.ts`.
+
+- 2026-11-30 · #86. Chromium confirmó que `Playback.renderProgress()` solo muestra la posición, aunque `progress.remainingMs` se actualiza al avanzar. RF-14/HU-08 CA-1 requiere el tiempo visible. Quedó propuesto un p1 que reutiliza la estimación existente y mantiene el presupuesto hasta `ready`. Los cuatro pendientes de #70 siguen registrados.
