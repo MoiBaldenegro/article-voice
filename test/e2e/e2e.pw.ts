@@ -181,11 +181,11 @@ test('pause, resume y stop', async ({ page }) => {
   expect(states).toEqual(expect.arrayContaining(['playing', 'paused', 'idle']));
 });
 
-for (const [language, remaining] of [
-  ['es', 'restantes'],
-  ['en', 'remaining'],
+for (const [language, remaining, previousName, nextName] of [
+  ['es', 'restantes', 'Anterior', 'Siguiente'],
+  ['en', 'remaining', 'Previous', 'Next'],
 ] as const) {
-  test(`muestra el tiempo restante estimado en ${language}`, async ({ page }) => {
+  test(`salta con el teclado y actualiza el tiempo restante en ${language}`, async ({ page }) => {
     const reader = page.locator('#av');
     await reader.evaluate(async (element: ArticleVoiceElement, lang) => {
       element.setAttribute('lang', lang);
@@ -194,7 +194,12 @@ for (const [language, remaining] of [
     const state = page.locator(root('av'));
     const indicator = reader.locator('[part="progress"]');
     const play = page.locator(button('av', 'play'));
+    const stop = page.locator(button('av', 'stop'));
+    const previous = reader.getByRole('button', { name: previousName, exact: true });
+    const next = reader.getByRole('button', { name: nextName, exact: true });
     const speech = 'http://localhost:4177/v1/audio/speech';
+    const synthesisRequest = () =>
+      page.waitForRequest((r) => r.url() === speech && r.method() === 'POST');
 
     let releaseAudio!: () => void;
     const heldAudio = new Promise<void>((resolve) => {
@@ -222,24 +227,56 @@ for (const [language, remaining] of [
 
     try {
       await expect(indicator).toBeEmpty();
+      await expect(previous).toBeHidden();
+      await expect(next).toBeHidden();
+      const firstSynthesis = synthesisRequest();
       await play.click();
+      const first = (await firstSynthesis).postDataJSON();
       await expect(state).toHaveAttribute('data-state', 'playing');
       const initial = await expectProgress(0);
 
-      await reader.evaluate((element: ArticleVoiceElement) => element.next());
+      await stop.focus();
+      await page.keyboard.press('Tab');
+      await expect(previous).toBeFocused();
+      const restartedSynthesis = synthesisRequest();
+      await page.keyboard.press('Enter');
+      expect((await restartedSynthesis).postDataJSON()).toEqual(first);
+      expect(await expectProgress(0)).toBe(initial);
+
+      await page.keyboard.press('Tab');
+      await expect(next).toBeFocused();
+      await page.keyboard.press('Space');
       const advanced = await expectProgress(1);
       expect(advanced).toBeLessThan(initial);
+      await previous.press('Enter');
+      expect(await expectProgress(0)).toBe(initial);
+      await expect(state).toHaveAttribute('data-state', 'playing');
 
       await page.locator(button('av', 'pause')).click();
       await expect(state).toHaveAttribute('data-state', 'paused');
+      await next.press('Enter');
       expect(await expectProgress(1)).toBe(advanced);
-
-      await reader.evaluate((element: ArticleVoiceElement) => element.previous());
+      await expect(state).toHaveAttribute('data-state', 'paused');
+      await previous.press('Space');
       expect(await expectProgress(0)).toBe(initial);
+      await expect(state).toHaveAttribute('data-state', 'paused');
 
-      await page.locator(button('av', 'stop')).click();
+      const { segments } = await reader.evaluate(
+        (element: ArticleVoiceElement) => element.progress,
+      );
+      for (let index = 1; index < segments; index++) await next.press('Enter');
+      await expectProgress(segments - 1);
+      await expect(next).toBeDisabled();
+      await expect(state).toHaveAttribute('data-state', 'paused');
+      await previous.press('Enter');
+      await expectProgress(segments - 2);
+      await expect(next).toBeEnabled();
+
+      await stop.click();
       await expect(state).toHaveAttribute('data-state', 'idle');
       await expect(indicator).toBeEmpty();
+      await expect(previous).toBeHidden();
+      await expect(next).toBeHidden();
     } finally {
       releaseAudio();
       await page.unrouteAll({ behavior: 'wait' });

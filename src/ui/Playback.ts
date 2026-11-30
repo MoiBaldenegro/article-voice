@@ -86,6 +86,7 @@ export class Playback {
   #lastCursor = -1;
   #highlighted = -1;
   #userStopped = false;
+  #segmentButtons?: { previous: HTMLButtonElement; next: HTMLButtonElement };
 
   constructor(
     private readonly element: ArticleVoiceElement,
@@ -100,13 +101,22 @@ export class Playback {
     return { segment, segments, remainingMs };
   }
 
-  renderProgress(element: HTMLElement, language: string): void {
+  renderProgress(element: HTMLElement, language: string, controls: HTMLElement): void {
     if (!this.#isActive()) {
+      if (this.#segmentButtons) {
+        this.#segmentButtons.previous.hidden = true;
+        this.#segmentButtons.next.hidden = true;
+      }
       element.textContent = '';
       element.removeAttribute('title');
       return;
     }
     const { segment, segments, remainingMs } = this.element.progress;
+    const { previous, next } = (this.#segmentButtons ??= this.#createSegmentButtons(controls));
+    previous.hidden = next.hidden = false;
+    previous.textContent = language === 'es' ? 'Anterior' : 'Previous';
+    next.textContent = language === 'es' ? 'Siguiente' : 'Next';
+    next.disabled = segment + 1 >= segments;
     const current = segment + 1;
     const seconds = Math.ceil(remainingMs / 1000);
     const time = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
@@ -114,6 +124,20 @@ export class Playback {
     element.textContent = `${current}/${segments} · ≈${time} ${remaining}`;
     element.title =
       language === 'es' ? `Fragmento ${current} de ${segments}` : `Part ${current} of ${segments}`;
+  }
+
+  #createSegmentButtons(controls: HTMLElement) {
+    const button = (name: string, click: () => void) => {
+      const el = controls.ownerDocument.createElement('button');
+      el.type = 'button';
+      el.setAttribute('part', name);
+      el.addEventListener('click', click);
+      return el;
+    };
+    const previous = button('previous', () => this.element.previous());
+    const next = button('next', () => this.element.next());
+    controls.append(previous, next);
+    return { previous, next };
   }
 
   announcement(language: string, state: ArticleVoiceState): string {
@@ -202,7 +226,7 @@ export class Playback {
 
   step(offset: number): void {
     const n = this.narration;
-    if (n && this.#isActive()) this.#seek(n.cursor + offset);
+    if (n && this.#isActive()) this.#seek(Math.max(0, n.cursor + offset));
   }
 
   #isActive(): boolean {

@@ -31,7 +31,7 @@ const STYLES = `
 :host { display: inline-block; font-family: var(--av-font, system-ui, sans-serif); color: var(--av-text, #1a1a1a); }
 :host([hidden]) { display: none; }
 [part="root"] { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 44px; padding: 4px 8px; background: var(--av-surface, #fff); border: 1px solid var(--av-border, #d0d0d0); border-radius: var(--av-radius, 8px); }
-[part="controls"] { display: flex; gap: 8px; }
+[part="controls"] { display: flex; flex-wrap: wrap; gap: 8px; }
 button, select { min-height: 36px; font: inherit; border-radius: var(--av-radius, 8px); }
 button { padding: 0 14px; color: #fff; background: var(--av-accent, #0b5fff); border: 0; cursor: pointer; }
 button:hover:not(:disabled) { background: var(--av-accent-hover, #0847c4); }
@@ -644,7 +644,7 @@ export class ArticleVoiceElement extends BaseElement {
     p.stop.hidden = !p.play.hidden && s !== 'paused';
     p.controls.setAttribute('aria-label', t.group);
     p.root.setAttribute('aria-busy', String(preparing));
-    this.#playback?.renderProgress(p.progress, language);
+    this.#playback?.renderProgress(p.progress, language, p.controls);
     p.alert.textContent =
       s === 'error'
         ? (this.#playback?.errorMessage(language, this.#errorCode) ?? t.genericError)

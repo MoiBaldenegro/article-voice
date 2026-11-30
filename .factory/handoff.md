@@ -1,6 +1,6 @@
 # Handoff
 
-- 2026-11-30 · #88 revisó `main` en `6e71561`. Se actualizaron `docs/architecture.md` y `docs/backlog.md` y se cerró la entrada de tiempo restante completada en #87.
-- `pnpm verify` pasó con 411 pruebas. Con el build local de #87 pasaron 19 pruebas de Chromium entre narración, paquete y accesibilidad. La carga hasta `article-voice:ready` midió 14 989 B min+gzip.
-- La revisión en es/en confirmó que faltan botones Anterior y Siguiente y que el botón inicial omite la duración calculada. `productionReady: false`. Los pendientes de idioma, velocidad y medición real de MOSS siguen registrados desde #70. La entrega de npm y Pages conserva sus referencias anteriores.
-- Siguiente paso. Procesar las dos propuestas p1 de `.factory/outbox/result.json` y conservar los pendientes del #70 en el orden de `docs/backlog.md`. La primera propuesta cubre HU-08 CA-2, incluido reiniciar el primer segmento con Anterior.
+- 2026-11-30 · #89 completado. Los botones Anterior y Siguiente se crean al iniciar la reproducción y se muestran durante `playing` y `paused`. Ambos usan botones nativos con texto localizado. Anterior en el primer segmento repite la síntesis desde su inicio. Siguiente queda deshabilitado en el último.
+- Pasaron `pnpm verify` (411 pruebas), 13 E2E, 3 de accesibilidad y 3 de paquete en Chromium. La carga hasta `article-voice:ready` fue de 14 991 B min+gzip de un máximo de 15 000 B. También pasó API Extractor.
+- El build estándar de tsup se ejecutó en `temp/issue-89` con `subst` porque el sandbox de Windows impide a esbuild leer directorios ancestros desde la ruta habitual. Playwright usó el artefacto resultante y los servidores de prueba se cerraron al terminar.
+- Siguiente paso. Integrar #89 mediante la fábrica y continuar con #90, que ya está abierto.
