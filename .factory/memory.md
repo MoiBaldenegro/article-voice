@@ -133,3 +133,5 @@ Agrega entradas cortas y fechadas; no borres las de otros salvo que ya no sean c
 - 2026-11-30 · #85. `Playback` posee un `AbortController` mientras prepara el motor para consultar las voces. Detener o desconectar aborta el GET y libera el motor. La continuación comprueba su propia señal antes de crear la sesión, incluso si la preparación devuelve una respuesta tardía. Las regresiones viven en `test/e2e/e2e.pw.ts`.
 
 - 2026-11-30 · #86. Chromium confirmó que `Playback.renderProgress()` solo muestra la posición, aunque `progress.remainingMs` se actualiza al avanzar. RF-14/HU-08 CA-1 requiere el tiempo visible. Quedó propuesto un p1 que reutiliza la estimación existente y mantiene el presupuesto hasta `ready`. Los cuatro pendientes de #70 siguen registrados.
+
+- 2026-11-30 · #87. `Playback.renderProgress` reutiliza el getter público `progress` y muestra `m:ss` con techo a segundos durante playing y paused. El formato y los textos se mantienen en el módulo diferido de Play. La prueba de paquete confirmó 14 989 B min+gzip hasta `ready`.

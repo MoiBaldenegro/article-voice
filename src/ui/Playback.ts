@@ -101,13 +101,19 @@ export class Playback {
   }
 
   renderProgress(element: HTMLElement, language: string): void {
-    const narration = this.narration;
-    if (!narration) return;
-    const current = narration.cursor + 1;
-    const count = narration.segments.length;
-    element.textContent = `${current}/${count}`;
+    if (!this.#isActive()) {
+      element.textContent = '';
+      element.removeAttribute('title');
+      return;
+    }
+    const { segment, segments, remainingMs } = this.element.progress;
+    const current = segment + 1;
+    const seconds = Math.ceil(remainingMs / 1000);
+    const time = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+    const remaining = language === 'es' ? 'restantes' : 'remaining';
+    element.textContent = `${current}/${segments} · ≈${time} ${remaining}`;
     element.title =
-      language === 'es' ? `Fragmento ${current} de ${count}` : `Part ${current} of ${count}`;
+      language === 'es' ? `Fragmento ${current} de ${segments}` : `Part ${current} of ${segments}`;
   }
 
   announcement(language: string, state: ArticleVoiceState): string {

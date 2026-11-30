@@ -181,6 +181,76 @@ test('pause, resume y stop', async ({ page }) => {
   expect(states).toEqual(expect.arrayContaining(['playing', 'paused', 'idle']));
 });
 
+for (const [language, remaining] of [
+  ['es', 'restantes'],
+  ['en', 'remaining'],
+] as const) {
+  test(`muestra el tiempo restante estimado en ${language}`, async ({ page }) => {
+    const reader = page.locator('#av');
+    await reader.evaluate(async (element: ArticleVoiceElement, lang) => {
+      element.setAttribute('lang', lang);
+      await element.ready;
+    }, language);
+    const state = page.locator(root('av'));
+    const indicator = reader.locator('[part="progress"]');
+    const play = page.locator(button('av', 'play'));
+    const speech = 'http://localhost:4177/v1/audio/speech';
+
+    let releaseAudio!: () => void;
+    const heldAudio = new Promise<void>((resolve) => {
+      releaseAudio = resolve;
+    });
+    await page.route(speech, async (route) => {
+      await heldAudio;
+      await route.continue();
+    });
+
+    const expectProgress = async (index: number) => {
+      const progress = await reader.evaluate((element: ArticleVoiceElement) => element.progress);
+      expect(progress.segment).toBe(index);
+      expect(progress.segments).toBeGreaterThan(1);
+      const totalSeconds = Math.ceil(progress.remainingMs / 1000);
+      const time = `${Math.floor(totalSeconds / 60)}:${(totalSeconds % 60)
+        .toString()
+        .padStart(2, '0')}`;
+      await expect(indicator).toBeVisible();
+      await expect(indicator).toHaveText(
+        `${index + 1}/${progress.segments} · ≈${time} ${remaining}`,
+      );
+      return totalSeconds;
+    };
+
+    try {
+      await expect(indicator).toBeEmpty();
+      await play.click();
+      await expect(state).toHaveAttribute('data-state', 'playing');
+      const initial = await expectProgress(0);
+
+      await reader.evaluate((element: ArticleVoiceElement) => element.next());
+      const advanced = await expectProgress(1);
+      expect(advanced).toBeLessThan(initial);
+
+      await page.locator(button('av', 'pause')).click();
+      await expect(state).toHaveAttribute('data-state', 'paused');
+      expect(await expectProgress(1)).toBe(advanced);
+
+      await reader.evaluate((element: ArticleVoiceElement) => element.previous());
+      expect(await expectProgress(0)).toBe(initial);
+
+      await page.locator(button('av', 'stop')).click();
+      await expect(state).toHaveAttribute('data-state', 'idle');
+      await expect(indicator).toBeEmpty();
+    } finally {
+      releaseAudio();
+      await page.unrouteAll({ behavior: 'wait' });
+    }
+
+    await play.click();
+    await expect(state).toHaveAttribute('data-state', 'ended');
+    await expect(indicator).toBeEmpty();
+  });
+}
+
 async function setupReaders(page: Page, engine: 'moss-server' | 'web-speech'): Promise<void> {
   await page.evaluate(async (kind) => {
     const a = document.querySelector<ArticleVoiceElement>('#av')!;

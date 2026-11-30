@@ -1,6 +1,6 @@
 # Handoff
 
-- 2026-11-30 · #86. Revisión de `main` en `8840a33` contra visión, requisitos, API y backlog. Actualicé `docs/architecture.md` y `docs/backlog.md`. #85 ya resuelve la cancelación durante el GET de voces.
-- Chromium reprodujo RF-14/HU-08 CA-1. El indicador pasa de `1/12` a `2/12` mientras `progress.remainingMs` baja de 72 000 a 66 000. El tiempo estimado solo está disponible mediante la API.
-- Pasaron `pnpm verify` (411 pruebas en 29 suites), API Extractor y 17 pruebas de Chromium. La entrada ESM pesa 14 989 B min+gzip y el camino a `ready` cumple 15 000 B. El build estándar de tsup pasó en una copia local con `subst`, tras el error de acceso de esbuild en la ruta habitual.
-- Siguiente paso. Tomar la propuesta p1 de RF-14 en `.factory/outbox/result.json` y cubrir el indicador en la suite de navegador. El idioma, los dos fallos de velocidad y la medición MOSS real siguen en #70. `productionReady: false`.
+- 2026-11-30 · #87 implementado. El indicador de Playback combina la posición y el tiempo estimado de `progress.remainingMs` en formato `m:ss`, con segundos redondeados hacia arriba y textos en español e inglés. Se actualiza durante la reproducción y la pausa. Al detener o finalizar se limpian el texto y el título.
+- Las dos regresiones de Chromium comparan el texto con la API pública y comprueban Siguiente, Anterior, pausa, stop y fin natural. Pasaron `pnpm verify` (411 pruebas), API Extractor, 13 E2E, 3 pruebas de accesibilidad y 3 de paquete. El presupuesto hasta `article-voice:ready` dio 14 989 de 15 000 B min+gzip.
+- En este sandbox de Windows, tsup requirió una copia del proyecto bajo `temp/issue-87` con una unidad `subst`. Las suites de Chromium se ejecutaron con el build resultante y un lanzador local que cerró cada servidor en `finally`.
+- Siguiente paso. La fábrica puede publicar los cambios del #87 tras su verificación. Los pendientes del #70 ya figuran en el backlog y no se proponen issues nuevos. `productionReady: false`.
