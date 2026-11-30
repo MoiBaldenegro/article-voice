@@ -1,6 +1,7 @@
 # Handoff
 
-- 2026-11-30 · #80. Separé los adaptadores del DOM y la reproducción en módulos de carga diferida. El ESM de entrada conserva el núcleo público y el registro síncrono del elemento. El tarball incluye los módulos diferidos y CI aplica el límite de 15 000 B a la entrada con sus imports estáticos.
-- `pnpm size:esm` midió 14 697 B min+gzip de entrada, 7 677 B menos que #79. La carga hasta `ready` pesa 17 699 B y todos los módulos publicados suman 24 768 B. El informe de rendimiento registra los pasos y la brecha de 2 699 B frente a RNF-PERF-12 para una página con el lector montado.
-- Pasaron `pnpm verify` con 410 pruebas en 28 suites, la verificación de API pública, publint, attw y 17 pruebas Playwright de paquete, reproducción, accesibilidad y audio. Verifiqué que el ESM de `size:esm` coincide con el del build estándar y que el tarball incluye los cuatro módulos JavaScript.
-- Siguiente paso. La fábrica puede integrar la reducción de la entrada. Para cerrar RNF-PERF-12, medir el JavaScript solicitado por una página con el lector montado hasta `ready` y reducir esos 17 699 B a 15 000 B.
+- 2026-11-30 · #81. Revisé la visión contra `main` (`cc068e9`), actualicé `docs/architecture.md` con la carga diferida de #80 y ordené en `docs/backlog.md` los pendientes y el checklist de producción.
+- Reproduje el fallo de Jest con el clon parcial de #80 y moví la copia de `temp/issue-80` a `temp/node_modules/issue-80`. Pasaron `pnpm test` y `pnpm verify` con 410 pruebas en 28 suites, cinco pruebas del publicador y 17 en Chromium.
+- `pnpm size:esm` devolvió 14 697 B min+gzip de entrada, 17 699 B hasta `ready` (suma de entrada y módulo de contenido) y 24 768 B en total. El comando desde la raíz falló con acceso denegado al resolver `tsup.config.ts`; funcionó en una copia bajo `temp/node_modules/issue-81-size` con `subst`. Los módulos probados en Chromium coincidieron byte por byte con ese build.
+- `productionReady: false`. Siguen pendientes los fallos de idioma y velocidad de #70 y el presupuesto del lector montado. `.factory/outbox/result.json` propone corregir el descubrimiento de Jest y cerrar RNF-PERF-12.
+- Siguiente paso. Ejecutar el issue constructor p1 de Jest con una copia de prueba en `temp/` y comprobar que desaparecen tanto las suites duplicadas como el aviso de Haste. Dar seguimiento a los bugs ya registrados en #70.

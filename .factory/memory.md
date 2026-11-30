@@ -120,3 +120,6 @@ Agrega entradas cortas y fechadas; no borres las de otros salvo que ya no sean c
 - 2026-11-30 · #80. `dist/index.js` incluye el núcleo y registra el elemento de forma síncrona. Al montar un lector se importa la detección y el resaltado. Play importa el controlador y las fábricas que falten. Los módulos diferidos reutilizan las clases públicas desde `./index.js` y deben servirse junto a él.
 
 - 2026-11-30 · #80. CI ejecuta `pnpm size:esm` y limita el ESM de entrada con sus imports estáticos. El informe muestra 14 697 B min+gzip de entrada, 17 699 B hasta `ready` y 24 768 B para todos los módulos publicados. El sandbox de Windows requirió `subst` para tsup. Playwright usó la ruta real del proyecto y servidores cerrados en `finally`.
+
+- 2026-11-30 · #81. Jest rastrea copias de trabajo bajo `temp/` aunque estén ignoradas por Git. Para recuperar la corrida se movió `temp/issue-80` a `temp/node_modules/issue-80`. Guarda allí las copias de build que incluyan `package.json` y suites mientras se corrige la configuración de Jest.
+- 2026-11-30 · #81. `pnpm size:esm` en una copia bajo `temp/node_modules/` con `subst` reprodujo las cifras de #80. Quedó propuesto el seguimiento específico de RNF-PERF-12 hasta `ready`. Siguen pendientes el idioma, ambas correcciones de velocidad y la medición con MOSS real, registrados en #70.

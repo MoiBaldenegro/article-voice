@@ -1,6 +1,6 @@
 # Arquitectura
 
-Estado del código tras el #78 (2026-11-30). El diseño de referencia está en el
+Estado de `main` tras el #80 (`cc068e9`), revisado en #81 (2026-11-30). El diseño de referencia está en el
 [SAD](03-arquitectura/sad.md), los [ADRs](03-arquitectura/adr/README.md) y la
 [arquitectura interna](05-estandares/arquitectura-interna.md).
 
@@ -18,7 +18,8 @@ Estado del código tras el #78 (2026-11-30). El diseño de referencia está en e
 - **Adaptadores de navegador.** `DomArticleSource` lee la página y permite elegir el artículo por ID
   (`for`) o selector CSS (`target`). `HighlightApiHighlighter` usa CSS
   Custom Highlight; `WebAudioOutput` reproduce PCM mediante AudioWorklet. El sondeo HTTP se ejecuta
-  al elegir motor. La composición inyecta estos adaptadores y los motores.
+  al elegir motor. La composición carga detección y resaltado al montar el lector. Play carga
+  el controlador de reproducción y, si hacen falta, las fábricas de motores y salida de audio.
 - **Motores.** `auto` selecciona `moss-server` si responde el servidor configurado y emplea
   `web-speech` como respaldo según la configuración. La sesión también puede activar el respaldo
   ante `AV_SERVER_ERROR` antes del primer fragmento PCM. `MossServerEngine` solicita PCM en streaming
@@ -38,7 +39,10 @@ Estado del código tras el #78 (2026-11-30). El diseño de referencia está en e
 ## Stack y estructura
 
 Node.js ≥22 y pnpm 10 para desarrollo. TypeScript estricto, ESM y Web Components sin dependencias de
-runtime. tsup genera `dist/index.js` y `dist/index.d.ts`. El mismo módulo ESM se sirve por CDN.
+runtime. tsup genera `dist/index.js`, `dist/index.d.ts` y tres módulos ESM diferidos. Importar
+`index.js` registra el elemento de forma síncrona donde existe Custom Elements y exporta la API del
+núcleo. Los módulos diferidos reutilizan esa API desde `./index.js`. npm y CDN deben servir todos
+los módulos desde el mismo directorio de `dist/`.
 Jest/ts-jest cubre unidades y contratos, Playwright con Chromium cubre integraciones en navegador,
 y ESLint, Prettier, API Extractor, publint, ATTW y size-limit verifican código y paquete.
 
@@ -47,6 +51,7 @@ y ESLint, Prettier, API Extractor, publint, ATTW y size-limit verifican código 
 | `libs/reader/src/core/{domain,application}/` | Dominio, puertos y casos de uso. |
 | `libs/reader/src/index.ts`, `core-api.ts` | Entrada ESM con autorregistro del elemento y exportaciones del núcleo. |
 | `src/ui/`, `src/compose.ts` | Elemento, traducciones, preferencias y composición. La UI consume el núcleo por su API. |
+| `src/content-adapters.ts`, `src/ui/Playback.ts`, `src/playback-adapters.ts` | Entradas diferidas de contenido, coordinación de la reproducción y fábricas del navegador. |
 | `src/infrastructure/` | Adaptadores de DOM, audio, red, dispositivo y síntesis. |
 | `test/`, `etc/article-voice.api.md` | Pruebas de navegador y referencia versionada de la API pública. |
 | `examples/`, `scripts/moss-e2e/` | Ejemplos HTML/React/Astro, servidor de referencia y prueba con MOSS real. |
@@ -70,7 +75,10 @@ pnpm test:landing
 
 `pnpm verify` ejecuta TypeScript, ESLint, Prettier y Jest. `pnpm test:package` construye y prueba el
 paquete en HTML y con Vite. Ejecuta `pnpm test:examples` para levantar React y Astro y
-`pnpm api:check`, `pnpm package:lint` y `pnpm size` para verificar la distribución.
+`pnpm api:check`, `pnpm package:lint`, `pnpm size` y `pnpm size:esm` para verificar la distribución.
+CI ejecuta `pnpm size:esm` y aplica el presupuesto de 15 000 B min+gzip a `dist/index.js` y sus
+imports estáticos. El informe [de rendimiento](06-calidad/rendimiento.md#esm-de-entrada-tras-80)
+desglosa los módulos diferidos y el peso acumulado al montar el lector.
 
 Para usar el componente en una página, sigue la instalación y el snippet del [README](../README.md).
 Para sintetizar con un servidor propio, sigue la [guía de moss-server](07-operacion/moss-server.md),
