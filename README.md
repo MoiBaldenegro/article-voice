@@ -12,12 +12,18 @@ artículo de la página y lo lee en voz alta. Funciona con cualquier framework o
 | --- | --- | --- |
 | `moss-server` | **Recomendado** | Voz neuronal [MOSS-TTS-Nano](https://github.com/OpenMOSS/MOSS-TTS-Nano) generada por **tu propio servidor**, compatible con OpenAI `/v1/audio/speech`. El visitante no descarga nada. Requiere `server-url`. Guía: [levantar tu servidor](docs/07-operacion/moss-server.md) y [ejemplo](examples/moss-server). |
 | `web-speech` | Respaldo | Voces locales del sistema (`speechSynthesis`). La calidad y los idiomas dependen del dispositivo. |
-| `moss-browser` | **Experimental, opt-in** | MOSS en el navegador del visitante. Hoy no llega a tiempo real (RTF 1,93 en WASM; ver ADR-0018) y descarga cientos de MiB. Solo se usa si lo pides con `engine="moss-browser"`; `auto` nunca lo elige. |
+| `moss-browser` | **Experimental, solo en el spike** | El runtime de MOSS en el navegador está en [`spikes/t000-moss-browser`](spikes/t000-moss-browser) y queda fuera del paquete distribuido. |
 
 Con `engine="auto"` (por defecto) se usa `moss-server` si hay `server-url` y responde; si no, se
 usa la voz del sistema y el componente lo indica (evento `article-voice:fallback`). Con
 `moss-server`, el texto va al servidor que configuras. Con `web-speech`, el texto se procesa
 en el dispositivo con las voces locales disponibles.
+
+Si solicitas `engine="moss-browser"` en `<article-voice>`, con el respaldo permitido y una voz
+local disponible el elemento usa `web-speech`, reporta `activeEngine` como
+`{ kind: 'web-speech', fallback: true }` y muestra «Se usa la voz del sistema». También emite
+`article-voice:fallback` con el motivo `moss-browser-unavailable`. Con `fallback="none"` emite
+`AV_ENGINE_UNAVAILABLE`, deja `activeEngine` en `null` y no sintetiza.
 
 ## Instalar y usar
 

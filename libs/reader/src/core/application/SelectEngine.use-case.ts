@@ -1,6 +1,6 @@
 // CU-06: elegir el motor (ADR-0014 con ADR-0018, RN-13).
 // `auto`: moss-server si hay `server-url` y responde; si no, web-speech (respaldo, con aviso);
-// nunca moss-browser (solo con engine="moss-browser" explícito, experimental).
+// moss-browser requiere una solicitud explícita y una composición que lo incluya.
 
 import { DomainError } from '../domain/exceptions/errors.js';
 import type { DeviceCapabilities } from '../domain/outbound/DeviceCapabilities.port.js';
@@ -8,10 +8,11 @@ import { EngineKind, type EngineKindValue } from '../domain/value-objects/Engine
 
 export const SYSTEM_VOICE_LABEL = 'voz del sistema';
 
-export type FallbackReason = 'no-server-url' | 'server-unreachable' | 'server-synthesis-failed';
+export type FallbackReason =
+  'no-server-url' | 'server-unreachable' | 'server-synthesis-failed' | 'moss-browser-unavailable';
 
 export interface FallbackEvent {
-  readonly from: 'moss-server' | 'auto';
+  readonly from: 'moss-browser' | 'moss-server' | 'auto';
   readonly to: 'web-speech';
   readonly reason: FallbackReason;
   readonly label: typeof SYSTEM_VOICE_LABEL;
@@ -20,6 +21,8 @@ export interface FallbackEvent {
 export interface SelectEngineInput {
   readonly engine?: EngineKind;
   readonly serverUrl?: string | undefined;
+  /** Indica si la composición incluye el motor moss-browser. Por defecto, sí. */
+  readonly mossBrowserAvailable?: boolean;
   /** Opción `fallback`; por defecto `web-speech`. */
   readonly fallback?: 'web-speech' | 'none';
 }
@@ -48,7 +51,10 @@ export class SelectEngine {
     const requested = (input.engine ?? EngineKind.DEFAULT).value;
     const allowFallback = (input.fallback ?? 'web-speech') === 'web-speech';
 
-    if (requested === 'moss-browser') return { kind: 'moss-browser', fallback: false };
+    if (requested === 'moss-browser') {
+      if (input.mossBrowserAvailable !== false) return { kind: 'moss-browser', fallback: false };
+      return this.systemVoiceFallback(requested, 'moss-browser-unavailable', allowFallback);
+    }
     if (requested === 'moss-server') {
       if (!input.serverUrl) throw unavailable('engine="moss-server" requiere server-url');
       return { kind: 'moss-server', fallback: false };
@@ -66,12 +72,24 @@ export class SelectEngine {
       }
       reason = 'server-unreachable';
     }
+    return this.systemVoiceFallback(
+      input.serverUrl ? 'moss-server' : 'auto',
+      reason,
+      allowFallback,
+    );
+  }
+
+  private async systemVoiceFallback(
+    from: FallbackEvent['from'],
+    reason: FallbackReason,
+    allowFallback: boolean,
+  ): Promise<SelectEngineOutput> {
     if (!allowFallback) {
       throw unavailable('Ningún motor disponible y fallback="none"', { reason });
     }
     await this.assertSystemVoice();
     this.onFallback({
-      from: input.serverUrl ? 'moss-server' : 'auto',
+      from,
       to: 'web-speech',
       reason,
       label: SYSTEM_VOICE_LABEL,

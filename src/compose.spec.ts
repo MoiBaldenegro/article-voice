@@ -4,10 +4,10 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { InMemoryAudioOutput } from '../libs/reader/src/core/domain/outbound/testing/InMemoryAudioOutput.js';
-import { defineArticleVoice, ComposedArticleVoiceElement } from './compose.js';
+import { defineArticleVoice, type ArticleVoiceElement } from '../libs/reader/src/index.js';
+import type { ComposedArticleVoiceElement } from './compose.js';
 import type { SystemVoice, UtteranceLike } from './infrastructure/engines/WebSpeechEngine.js';
 import { createHttpServerProbe } from './infrastructure/net/HttpServerProbe.js';
-import type { ArticleVoiceElement } from './ui/ArticleVoiceElement.js';
 import { PREFERENCES_KEY } from './ui/preferences.js';
 
 describe('composición de <article-voice>', () => {
@@ -123,6 +123,73 @@ describe('composición de <article-voice>', () => {
       'Se usa la voz del sistema',
     );
     el.remove();
+  });
+
+  it.each(['web-speech', 'none'])('solicita moss-browser con fallback="%s"', async (fallback) => {
+    const voice: SystemVoice = {
+      name: 'Sabina',
+      voiceURI: 'sabina',
+      lang: 'es-MX',
+      localService: true,
+      default: true,
+    };
+    const speak = jest.fn((utterance: UtteranceLike) => queueMicrotask(() => utterance.onend?.()));
+    const getVoices = jest.fn(() => [voice]);
+    Object.defineProperty(globalThis, 'speechSynthesis', {
+      value: { getVoices, speak, cancel: jest.fn() },
+      configurable: true,
+    });
+    Object.defineProperty(globalThis, 'SpeechSynthesisUtterance', {
+      value: class {
+        constructor(readonly text: string) {}
+      },
+      configurable: true,
+    });
+
+    const article = document.createElement('article');
+    article.id = 'post';
+    article.textContent = 'Un artículo breve para escuchar con las voces locales del navegador.';
+    const el = document.createElement('article-voice') as ArticleVoiceElement;
+    el.setAttribute('for', article.id);
+    el.setAttribute('lang', 'es');
+    el.setAttribute('min-words', '10');
+    el.setAttribute('engine', 'moss-browser');
+    el.setAttribute('fallback', fallback);
+    el.createAudioOutput = () => new InMemoryAudioOutput();
+    const events: CustomEvent[] = [];
+    const errors: CustomEvent[] = [];
+    el.addEventListener('article-voice:fallback', (event) => events.push(event as CustomEvent));
+    el.addEventListener('article-voice:error', (event) => errors.push(event as CustomEvent));
+    document.body.append(article, el);
+    await el.ready;
+
+    const notice = el.shadowRoot?.querySelector<HTMLElement>('[part="meta"]');
+    if (fallback === 'none') {
+      expect(el.activeEngine).toBeNull();
+      expect(errors.map(({ detail }) => detail)).toMatchObject([
+        { code: 'AV_ENGINE_UNAVAILABLE', details: { reason: 'moss-browser-unavailable' } },
+      ]);
+      expect(events).toHaveLength(0);
+      expect(notice?.hidden).toBe(true);
+      await expect(el.play()).rejects.toMatchObject({ code: 'AV_ENGINE_UNAVAILABLE' });
+      expect(getVoices).not.toHaveBeenCalled();
+      expect(speak).not.toHaveBeenCalled();
+    } else {
+      expect(el.activeEngine).toEqual({ kind: 'web-speech', fallback: true });
+      expect(events.map(({ detail }) => detail)).toEqual([
+        {
+          from: 'moss-browser',
+          to: 'web-speech',
+          reason: 'moss-browser-unavailable',
+          label: 'voz del sistema',
+        },
+      ]);
+      expect(notice?.hidden).toBe(false);
+      expect(notice?.textContent).toBe('Se usa la voz del sistema');
+      await el.play();
+      expect(speak.mock.calls[0]?.[0]).toMatchObject({ text: article.textContent, voice });
+      expect(errors).toHaveLength(0);
+    }
   });
 
   it.each([

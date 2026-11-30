@@ -7,7 +7,7 @@ import { MossServerEngine } from './infrastructure/engines/MossServerEngine.js';
 import { WebSpeechEngine } from './infrastructure/engines/WebSpeechEngine.js';
 import { createHttpServerProbe } from './infrastructure/net/HttpServerProbe.js';
 import { ArticleVoiceElement, type EngineRequest } from './ui/ArticleVoiceElement.js';
-import type { SpeechEngine } from '../libs/reader/src/core-api.js';
+import { ResourceNotFoundError, type SpeechEngine } from '../libs/reader/src/core-api.js';
 
 function engineFor(request: EngineRequest): SpeechEngine {
   if (request.kind === 'moss-server' && request.serverUrl) {
@@ -17,12 +17,15 @@ function engineFor(request: EngineRequest): SpeechEngine {
       discoverVoices: true,
     });
   }
-  // moss-browser es experimental y aún no se cablea al elemento: cae a la voz del sistema.
-  return new WebSpeechEngine({ language: request.language, rate: request.rate });
+  if (request.kind === 'web-speech') {
+    return new WebSpeechEngine({ language: request.language, rate: request.rate });
+  }
+  throw new ResourceNotFoundError('AV_ENGINE_UNAVAILABLE', `Motor no disponible: ${request.kind}`);
 }
 
 /** Elemento con probe HTTP, capacidades, DOM, motores y audio reales. */
 export class ComposedArticleVoiceElement extends ArticleVoiceElement {
+  protected override readonly mossBrowserAvailable = false;
   override probe = createHttpServerProbe();
   override capabilities = new BrowserDeviceCapabilities();
   override articleSource = new DomArticleSource(document);

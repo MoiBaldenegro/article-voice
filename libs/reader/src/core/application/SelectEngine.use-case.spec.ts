@@ -94,4 +94,12 @@ describe('SelectEngine (motor explícito)', () => {
       fallback: false,
     });
   });
+
+  it('sin moss-browser ni voz del sistema emite un error sin anunciar respaldo', async () => {
+    const { select, events } = make({ speech: false });
+    await expect(
+      select.execute({ engine: EngineKind.of('moss-browser'), mossBrowserAvailable: false }),
+    ).rejects.toMatchObject({ code: 'AV_ENGINE_UNAVAILABLE' });
+    expect(events).toEqual([]);
+  });
 });

@@ -61,6 +61,14 @@ primera coincidencia del selector CSS en el documento. Si el selector es válido
 coincidencias, el elemento emite `AV_ARTICLE_NOT_FOUND`. Un selector inválido emite
 `AV_INVALID_OPTION` y deja el elemento sin artículo. Cambiar `target` vuelve a detectar el contenido.
 
+El runtime experimental de `moss-browser` está en el [spike](../../spikes/t000-moss-browser),
+fuera del elemento registrado por el paquete. Al solicitar `engine="moss-browser"` con respaldo
+permitido y una voz local disponible, el elemento reporta
+`activeEngine = { kind: 'web-speech', fallback: true }`, muestra el aviso de voz del sistema y
+emite `article-voice:fallback` con `from: 'moss-browser'` y `reason: 'moss-browser-unavailable'`.
+Con `fallback="none"`, emite `article-voice:error` con `code: 'AV_ENGINE_UNAVAILABLE'`,
+deja `activeEngine` en `null` y no sintetiza.
+
 ## Propiedades de solo lectura
 
 | Propiedad | Tipo |
@@ -90,7 +98,7 @@ coincidencias, el elemento emite `AV_ARTICLE_NOT_FOUND`. Un selector inválido e
 | `article-voice:download-required` | `{ bytes }` — antes de confirmar (RN-15) |
 | `article-voice:download-progress` | `{ loaded, total }` |
 | `article-voice:ended` | `{}` |
-| `article-voice:fallback` | `{ from, to: 'web-speech', reason: 'no-server-url'\|'server-unreachable'\|'server-synthesis-failed', label: 'voz del sistema' }` — se usa la voz del sistema en lugar del motor preferido (RN-13); la UI muestra la etiqueta |
+| `article-voice:fallback` | `{ from: 'auto'\|'moss-server'\|'moss-browser', to: 'web-speech', reason: 'no-server-url'\|'server-unreachable'\|'server-synthesis-failed'\|'moss-browser-unavailable', label: 'voz del sistema' }` — se usa la voz del sistema en lugar del motor preferido (RN-13); la UI muestra el aviso |
 | `article-voice:error` | `{ code, message, details? }` |
 
 ## Estilo

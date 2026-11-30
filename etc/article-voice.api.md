@@ -115,6 +115,7 @@ export class ArticleVoiceElement extends BaseElement {
     // (undocumented)
     get modelUrl(): string | null;
     set modelUrl(v: string | null);
+    protected readonly mossBrowserAvailable: boolean;
     // (undocumented)
     next(): void;
     // (undocumented)
@@ -362,7 +363,7 @@ export interface ExtractedArticle {
 // @public (undocumented)
 export interface FallbackEvent {
     // (undocumented)
-    readonly from: 'moss-server' | 'auto';
+    readonly from: 'moss-browser' | 'moss-server' | 'auto';
     // (undocumented)
     readonly label: typeof SYSTEM_VOICE_LABEL;
     // (undocumented)
@@ -372,7 +373,7 @@ export interface FallbackEvent {
 }
 
 // @public (undocumented)
-export type FallbackReason = 'no-server-url' | 'server-unreachable' | 'server-synthesis-failed';
+export type FallbackReason = 'no-server-url' | 'server-unreachable' | 'server-synthesis-failed' | 'moss-browser-unavailable';
 
 // @public
 export class HttpsUrl extends ValueObject<{
@@ -626,6 +627,7 @@ export interface SelectEngineInput {
     // (undocumented)
     readonly engine?: EngineKind;
     readonly fallback?: 'web-speech' | 'none';
+    readonly mossBrowserAvailable?: boolean;
     // (undocumented)
     readonly serverUrl?: string | undefined;
 }

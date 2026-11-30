@@ -1,6 +1,6 @@
 # Handoff
 
-- Implementado #66 en el servidor de referencia. `VOICES` acepta entradas `id:nombre` junto con IDs simples. El descubrimiento publica `{id,name}` y `BACKEND=upstream` usa el nombre exacto después de validar el ID público.
-- La prueba HTTP usa los IDs descubiertos, comprueba dos nombres exactos, una entrada simple y el HTTP 400 para un ID desconocido. Las guías de operación y del ejemplo documentan la sintaxis.
-- Verificación local con upstream simulado. Pasaron las 382 pruebas de `pnpm test`, TypeScript y ESLint.
-- Siguiente paso: la fábrica publica los cambios de #66. El siguiente trabajo de producto ya está registrado en #67.
+- #67 implementado. En el elemento registrado, `engine="moss-browser"` con respaldo permitido reporta `{ kind: 'web-speech', fallback: true }`, muestra el aviso y emite `article-voice:fallback` con motivo `moss-browser-unavailable`. Con `fallback="none"`, emite `AV_ENGINE_UNAVAILABLE`, deja `activeEngine` en `null` y no sintetiza.
+- Se actualizaron README, contrato público y reporte de API. El runtime experimental sigue en el spike. La selección directa de `SelectEngine` conserva su comportamiento salvo que la composición indique que el adaptador no está disponible.
+- Pasaron las 385 pruebas de Jest, TypeScript, ESLint, Prettier, API Extractor y una verificación del registro y los eventos sobre el módulo ESM generado con Vite. El build estándar de tsup quedó sin verificar porque esbuild recibió «Acceso denegado» al cargar `tsup.config.ts`. Se generaron las declaraciones con tsup en modo `dts.only` y `config: false`.
+- Siguiente paso. La fábrica corre la suite y publica los cambios de #67. La entrega de 0.2.0 ya tiene seguimiento.

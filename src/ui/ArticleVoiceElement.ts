@@ -137,6 +137,8 @@ export class ArticleVoiceElement extends BaseElement {
   articleSource: ArticleSource = EMPTY_SOURCE;
   createEngine: ((request: EngineRequest) => SpeechEngine) | undefined;
   createAudioOutput: (() => AudioOutput) | undefined;
+  /** Disponibilidad del adaptador en la composición. */
+  protected readonly mossBrowserAvailable: boolean = true;
   /** Resalta el segmento en lectura; sin él (o con `no-highlight`) no se resalta nada. */
   highlighter: SegmentHighlighter | undefined;
   /** D�nde se recuerdan velocidad y voz; por defecto localStorage (tolerante a fallos). */
@@ -522,6 +524,7 @@ export class ArticleVoiceElement extends BaseElement {
       ).execute({
         ...(engine ? { engine } : {}),
         ...(serverUrl ? { serverUrl } : {}),
+        mossBrowserAvailable: this.mossBrowserAvailable,
         fallback,
       });
       if (run !== this.#run) return; // llegó una selección más nueva
