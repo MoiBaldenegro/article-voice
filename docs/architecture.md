@@ -1,6 +1,6 @@
 # Arquitectura
 
-Estado del código en `main`, revisión del #72 (2026-11-30). El diseño de referencia está en el
+Estado del código en `main`, revisión del #75 (2026-11-30). El diseño de referencia está en el
 [SAD](03-arquitectura/sad.md), los [ADRs](03-arquitectura/adr/README.md) y la
 [arquitectura interna](05-estandares/arquitectura-interna.md).
 
@@ -8,10 +8,12 @@ Estado del código en `main`, revisión del #72 (2026-11-30). El diseño de refe
 
 - **Núcleo hexagonal.** Detecta y segmenta artículos, normaliza texto en es/en, estima la duración,
   selecciona el motor y coordina la narración, la síntesis anticipada y el cursor. Define los puertos
-  que implementan los adaptadores; el dominio funciona sin DOM.
+  que implementan los adaptadores. El dominio funciona sin DOM. Ante un fallo de síntesis, incluso
+  en pausa, la sesión libera el registro y conserva el error y el cursor para reintentar con Play.
 - **Elemento web.** `<article-voice>` registra sus controles en Shadow DOM. Expone atributos, métodos
   y eventos, presenta mensajes en es/en y conecta resaltado, preferencias de voz y velocidad
-  persistidas en `localStorage` y controles de Media Session.
+  persistidas en `localStorage` y controles de Media Session. Cada elemento tiene su propio registro
+  de narración. La coordinación entre instancias está pendiente (RF-25, RN-09).
 - **Adaptadores de navegador.** `DomArticleSource` lee la página y permite elegir el artículo por ID
   (`for`) o selector CSS (`target`). `HighlightApiHighlighter` usa CSS
   Custom Highlight; `WebAudioOutput` reproduce PCM mediante AudioWorklet. El sondeo HTTP se ejecuta
@@ -19,11 +21,13 @@ Estado del código en `main`, revisión del #72 (2026-11-30). El diseño de refe
 - **Motores.** `auto` selecciona `moss-server` si responde el servidor configurado y emplea
   `web-speech` como respaldo según la configuración. La sesión también puede activar el respaldo
   ante `AV_SERVER_ERROR` antes del primer fragmento PCM. `MossServerEngine` solicita PCM en streaming
-  a `POST /v1/audio/speech` y descubre IDs en `GET /v1/audio/voices`. El descubrimiento tiene un plazo
-  propio. Para el POST, la sesión puede cancelar la solicitud al detenerse o al saltar de segmento.
+  a `POST /v1/audio/speech` y descubre IDs en `GET /v1/audio/voices`. Cada POST tiene 10 s para
+  recibir la primera muestra PCM completa. Un vencimiento produce `AV_SERVER_ERROR`. Detener o
+  saltar de segmento cancela la solicitud con `AV_ABORTED`. El descubrimiento tiene su propio plazo.
   Web Speech habla con voces locales de `speechSynthesis` y entrega un fragmento de silencio al
-  terminar la locución para avanzar el
-  cursor. El runtime experimental de MOSS en navegador vive en `spikes/`. Cuando se solicita en el
+  terminar la locución para avanzar el cursor. Los controles de pausa y velocidad de la salida PCM
+  requieren adaptación para la voz del sistema (véase el [backlog](backlog.md)).
+  El runtime experimental de MOSS en navegador vive en `spikes/`. Cuando se solicita en el
   elemento distribuido, este informa el uso de Web Speech si puede activar el respaldo, o emite
   `AV_ENGINE_UNAVAILABLE` con `fallback="none"`.
 

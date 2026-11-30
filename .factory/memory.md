@@ -104,3 +104,6 @@ Agrega entradas cortas y fechadas; no borres las de otros salvo que ya no sean c
 - 2026-11-30: #73. `MossServerEngine` cancela cada POST si tarda más de 10 s en entregar una muestra PCM completa. El `AbortController` conserva la causa: `AV_SERVER_ERROR` al vencer el plazo, `AV_ABORTED` al cancelar la sesión. El error de plazo reutiliza el respaldo de #65 antes del primer audio de la sesión. `firstPcmTimeoutMs` pertenece al adaptador interno y permite pruebas HTTP rápidas.
 
 - 2026-11-30: #74. La máquina de estados acepta paused → error para una síntesis activa. La sesión conserva el código y el cursor, libera el registro y notifica al elemento. Play reutiliza la Narration en error si corresponde al mismo artículo detectado y crea una nueva sesión. Los rechazos de señales canceladas por stop o seek se ignoran.
+
+- 2026-11-30: #75 reprodujo RF-25/RN-09 con Chromium y PCM simulado. Dos lectores quedan en `playing` porque cada `ArticleVoiceElement` posee su propio `NarrationRegistry`. El traspaso debe conservar la narración pausada. Para Web Speech se apoya en la pausa nativa ya planificada en #70.
+- 2026-11-30: #75 confirmó HTTP 200 para las URL exactas del tarball 0.2.0 y del módulo en jsDelivr. npm indica `latest=0.2.0`. Pages y el snippet del README aún apuntan a 0.1.0. La actualización corresponde a la entrega ya registrada.
