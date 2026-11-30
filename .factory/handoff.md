@@ -1,5 +1,10 @@
 # Handoff
 
+- Atención: pnpm 10.8 usa su npm incluido cuando Changesets 3 publica. Instalar npm 11 global
+  no basta; Release fija npm_config_npm_path al npm-cli.js actualizado para que soporte OIDC.
+  La ejecución 46471268419 sin esa corrección devolvió ENEEDAUTH. Verificar el último Release
+  antes de atribuir el fallo exclusivamente a la configuración de confianza en npm.
+
 - 2026-11-30: el propietario pidió publicación automática. Se restauró en Release con OIDC,
   npm >=11.5.1, entorno npm-publish, publish-script y workflow_dispatch restringido a main.
   Verificación local completa: 385 pruebas, tipos, lint, formato y api:check/build correctos.

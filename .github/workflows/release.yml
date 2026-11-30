@@ -28,7 +28,10 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-      - run: npm install -g npm@^11.5.1
+      - name: Usar npm compatible con OIDC al publicar desde pnpm
+        run: |
+          npm install -g npm@^11.5.1
+          echo "npm_config_npm_path=$(npm root -g)/npm/bin/npm-cli.js" >> "$GITHUB_ENV"
       - run: pnpm install --frozen-lockfile
       - run: pnpm verify
       - run: pnpm api:check
