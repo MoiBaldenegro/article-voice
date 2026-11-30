@@ -123,3 +123,5 @@ Agrega entradas cortas y fechadas; no borres las de otros salvo que ya no sean c
 
 - 2026-11-30 · #81. Jest rastrea copias de trabajo bajo `temp/` aunque estén ignoradas por Git. Para recuperar la corrida se movió `temp/issue-80` a `temp/node_modules/issue-80`. Guarda allí las copias de build que incluyan `package.json` y suites mientras se corrige la configuración de Jest.
 - 2026-11-30 · #81. `pnpm size:esm` en una copia bajo `temp/node_modules/` con `subst` reprodujo las cifras de #80. Quedó propuesto el seguimiento específico de RNF-PERF-12 hasta `ready`. Siguen pendientes el idioma, ambas correcciones de velocidad y la medición con MOSS real, registrados en #70.
+
+- 2026-11-30 · #82. Jest usa `modulePathIgnorePatterns` para excluir `<rootDir>/temp/` del rastreo de Haste y del descubrimiento de suites. Las copias persistentes de trabajo pueden quedarse bajo `temp/` sin el desvío a `temp/node_modules/` que se usó en #81.
