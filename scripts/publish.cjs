@@ -2,12 +2,22 @@ const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { execFileSync } = require('node:child_process');
 
-async function publish({ pkg, tarball, request = fetch, run = execFileSync }) {
-  const response = await request(
-    `https://registry.npmjs.org/${encodeURIComponent(pkg.name)}/${pkg.version}`,
-    { signal: AbortSignal.timeout(30000) },
-  );
+const registry = 'https://registry.npmjs.org/';
+
+async function publish({ pkg, tarball, request = fetch, run = execFileSync, env = process.env }) {
+  const response = await request(`${registry}${encodeURIComponent(pkg.name)}/${pkg.version}`, {
+    signal: AbortSignal.timeout(30000),
+  });
   if (response.status === 404) {
+    if (
+      env.GITHUB_ACTIONS !== 'true' ||
+      !env.ACTIONS_ID_TOKEN_REQUEST_URL ||
+      !env.ACTIONS_ID_TOKEN_REQUEST_TOKEN
+    ) {
+      throw new Error(
+        'GitHub Actions OIDC is unavailable. Check id-token: write on the Release job.',
+      );
+    }
     // Call the updated npm directly; pnpm's bundled npm may not support OIDC.
     run(
       'npm',
@@ -19,6 +29,9 @@ async function publish({ pkg, tarball, request = fetch, run = execFileSync }) {
         '--tag',
         pkg.version.includes('-') ? 'next' : 'latest',
         '--provenance',
+        `--registry=${registry}`,
+        // npm reports OIDC exchange failures at verbose level before falling back to ENEEDAUTH.
+        '--loglevel=verbose',
       ],
       { stdio: 'inherit' },
     );

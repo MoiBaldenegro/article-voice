@@ -97,3 +97,5 @@ Agrega entradas cortas y fechadas; no borres las de otros salvo que ya no sean c
   permiso npm publish) según docs/07-operacion/ci-cd.md y reejecutar Release en main.
 - Validación local: 385 pruebas, tipos, lint, formato y api:check/build estándar correctos.
 
+
+- 2026-11-30: #71. npm devuelve ENEEDAUTH tras el empaquetado; el aviso de CHANGESETS_OUTPUT es posterior al fallo. El publicador comprueba el contexto OIDC de GitHub y usa el registro público con log detallado para mostrar el fallo de intercambio. Un administrador de npm debe verificar el Trusted Publisher y el permiso npm publish. Una conexión nueva vence si no publica por primera vez en dos días.

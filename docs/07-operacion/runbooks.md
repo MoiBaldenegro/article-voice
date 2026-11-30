@@ -48,7 +48,10 @@ inesperados en el owner.
 2. Si la publicación devuelve `E404` o `ENEEDAUTH`, comprobar la
    [configuración de Trusted Publishing](ci-cd.md#configuración-única-de-npm-trusted-publishing):
    owner, repo, `release.yml`, entorno `npm-publish` y permiso de publicación directa `npm publish`.
-   No se resuelve iniciando sesión dentro de una corrida efímera. Corregir la confianza en npm y
-   ejecutar **Run workflow** de Release en `main`; no hace falta cambiar la versión ni crear tokens.
+   Si el script informa que OIDC no está disponible, comprueba `id-token: write` en el job.
+   Si npm informa `Failed token exchange request`, un administrador del paquete debe revisar
+   el Trusted Publisher en npm. Una conexión nueva vence si su primera publicación tarda más
+   de dos días. Si venció, elimínala y créala de nuevo.
+   Después ejecuta **Run workflow** de Release en `main` con la misma versión.
 3. Si la versión ya existe, compara `npm view article-voice@<versión> dist.integrity` con la integridad
    del tarball aprobado. Si coincide, completa la prueba de humo y el tag y release de GitHub.
