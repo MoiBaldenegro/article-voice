@@ -21,6 +21,47 @@
 | RNF-PERF-04 | `onnxruntime-web` fuera del bundle principal | 0 bytes de ORT en `dist/index.js` | size-limit (`ignore` falla si aparece) | Sí |
 | RNF-PERF-05 | Sin trabajo al importar | 0 peticiones de red, 0 timers | Playwright | Sí |
 
+### Línea base del ESM distribuido (#79)
+
+Desde la raíz, instala las dependencias con `pnpm install --frozen-lockfile` y ejecuta
+`pnpm size:esm`. El comando ejecuta `pnpm build --metafile` con la configuración estándar
+de tsup, comprime los bytes de `dist/index.js` y minifica ese mismo módulo en memoria con
+esbuild (ESM, ES2022) antes de volver a comprimirlo. Usa el nivel gzip predeterminado de Node,
+igual que #77. La medición incluye el comentario del mapa en el archivo distribuido. El mapa
+externo y las declaraciones se distribuyen como archivos separados.
+
+Medición del 30 de noviembre de 2026, con las fuentes de `65ba4ec`, Node 26.13.0,
+pnpm 10.8.0, tsup 9.0.0 y esbuild 0.28.2. El SHA-256 de `dist/index.js` coincidió con el
+de `pnpm build` sin `--metafile`.
+
+| Métrica | Vite (#77) | tsup (#79) | Diferencia (tsup − Vite) |
+| --- | ---: | ---: | ---: |
+| gzip | 31 306 B | 30 942 B | −364 B |
+| min+gzip | 24 096 B | 22 374 B | −1 722 B |
+
+Los dos resultados comparan herramientas de empaquetado y minificación distintas. El build
+estándar queda **7 374 B por encima de los 15 000 B min+gzip** de RNF-PERF-01/12.
+Alcanzarlos requiere reducir **el 33,0 %** del peso min+gzip actual. La medición gzip del
+módulo distribuido corresponde a la métrica del control vigente de `pnpm size`, que usa
+gzip a nivel 9 y admite hasta 60 kB. La referencia de 15 kB se aplica a min+gzip.
+
+El metarchivo del build atribuye los siguientes **bytes sin minificar ni comprimir** al
+ESM. Los primeros cinco módulos suman 62 032 B, el 55,3 % de los 112 121 B del archivo.
+La compresión comparte secuencias entre módulos, por lo que este ranking orienta qué
+cambios medir y el ahorro se verifica sobre el ESM completo.
+
+| Módulo | Bytes en `dist/index.js` |
+| --- | ---: |
+| `src/ui/ArticleVoiceElement.ts` | 29 052 |
+| `src/infrastructure/dom/DomArticleSource.ts` | 9 424 |
+| `libs/reader/src/core/domain/TextNormalizer.ts` | 9 282 |
+| `src/infrastructure/engines/MossServerEngine.ts` | 7 398 |
+| `src/infrastructure/engines/WebSpeechEngine.ts` | 6 876 |
+| `libs/reader/src/core/domain/number-words.ts` | 4 970 |
+| `libs/reader/src/core/application/NarrationSession.ts` | 4 967 |
+| Resto de módulos | 37 701 |
+| Bytes sin atribución en el metarchivo | 2 451 |
+
 ## Presupuestos de la voz
 
 | ID | Métrica | Objetivo | Cómo se mide |

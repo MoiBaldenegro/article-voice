@@ -33,6 +33,7 @@
     "test:package": "pnpm build && playwright test -c test/package/playwright.config.ts",
     "package:lint": "pnpm build && publint && attw --pack . --profile esm-only",
     "size": "pnpm build && size-limit",
+    "size:esm": "pnpm build --metafile && node scripts/measure-esm.cjs",
     "changeset": "changeset"
   },
   "devDependencies": {
@@ -46,6 +47,7 @@
     "@types/jest": "^30.0.0",
     "@types/jsdom": "^30.0.0",
     "@types/node": "^26.6.11",
+    "esbuild": "0.28.2",
     "eslint": "^10.15.0",
     "jest": "^30.5.2",
     "jest-environment-jsdom": "^30.5.2",

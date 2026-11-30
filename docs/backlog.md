@@ -13,7 +13,6 @@ vacío. Las tareas ya planificadas conservan su referencia en esta lista.
 | p2 | Actualizar la velocidad durante la sesión de `web-speech` (RF-20/RN-08, planificado en #70). Cambiar de 1 a 1.5 deja la siguiente locución a 1. | La siguiente locución usa la velocidad elegida sin reiniciar la sesión. Se verifican el selector, la propiedad `rate` y la persistencia. |
 | p2 | Aplicar la velocidad de `moss-server` una sola vez (RF-20/RN-08, planificado en #70). A 1.5 se envía `speed: 1.5` y se configura la salida PCM a 1.5. | Un servidor falso que respeta `speed` demuestra que el efecto total coincide con lo elegido, incluso al cambiarlo durante la sesión. |
 | p2 | Medir el tiempo hasta el primer audio y los cortes con `moss-server` real (planificado en #70). Reusar el arnés de #49. | Comando reproducible e informe con p95 de 20 repeticiones y cortes de una narración de 10 minutos, incluidos los límites de segmento. Comparación con ≤ 2 s y cero cortes. |
-| p2 | Medir y desglosar el peso del ESM con el build estándar (RNF-PERF-01/12, #77). El empaquetado local alternativo con Vite midió 31 306 bytes gzip y 24 096 bytes min+gzip. `pnpm size` tiene un límite de 60 kB y el [presupuesto documentado](06-calidad/rendimiento.md) es de 15 kB min+gzip. | Un comando reproducible informa el tamaño del ESM distribuido y su tamaño min+gzip usando el build estándar. El informe identifica los mayores contribuyentes y cuantifica la reducción necesaria para alcanzar el presupuesto. |
 
 ## Entrega de la 0.2.0 (#60, #61, #63 y #71)
 
@@ -40,6 +39,8 @@ cómo recuperar una ejecución que devuelva `ENEEDAUTH`. Consulta el
   síntesis durante la pausa. El elemento entra en `error`, conserva el cursor y permite reintentar.
 - #78 limita a 10 s cada espera tras recibir PCM (RF-09/RN-07). Si vence el plazo, la sesión
   informa el fallo y permite reintentar desde el cursor con el mismo motor.
+- #79 midió el [ESM del build estándar](06-calidad/rendimiento.md#línea-base-del-esm-distribuido-79)
+  con `pnpm size:esm`. Queda una brecha de 7 374 B frente al presupuesto de 15 kB min+gzip.
 - #76 resolvió el turno único por documento (RF-25/RN-09) y la pausa y reanudación nativas de
   `web-speech` (RF-08, planificado en #70). Las regresiones en Chromium cubren el traspaso PCM y la
   cola nativa instrumentada con dos lectores.
