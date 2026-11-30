@@ -29,11 +29,8 @@ streaming si puedes. Sin cookies, sin redirecciones: el motor las rechaza.
 y el componente las ofrece en su selector. Los `id` deben cumplir `[a-z0-9-]` (minúsculas, números y
 guiones) porque `VoiceId` los valida; los que no cumplan se ignoran. Si el endpoint no existe o falla,
 el motor usa la lista declarada en su opción `voices` (por defecto `default`) y todo sigue funcionando.
-El servidor de referencia publica la lista de `VOICES`; ver su
-[README](../../examples/moss-server/README.md). Con dos o más voces, el elemento muestra un selector
-y el atributo `voice` elige una de ellas. Con `BACKEND=upstream`, el `id` se reenvía tal cual al
-upstream: debe ser una voz que ese servidor acepte (MOSS-TTS-Nano usa nombres como `Nathan`, que no
-pasan `[a-z0-9-]`; hoy haría falta un mapeo).
+El servidor de referencia publica los IDs y nombres configurados en `VOICES`. Con dos o más voces,
+el elemento muestra un selector y el atributo `voice` elige una de ellas por ID.
 
 ## 2. Probar con el servidor de referencia
 
@@ -69,6 +66,24 @@ Elige una de las dos vías (el servidor de referencia soporta ambas; ver su
 
 Si el modelo produce otra frecuencia (p. ej. WAV), remuestrea a 48 kHz y quita la cabecera antes de
 responder. Los pesos oficiales no se incluyen en este repositorio; la sección 7 documenta una conexión real verificada.
+
+### Configurar los nombres de voz del upstream
+
+En `VOICES`, separa las entradas con comas. Escribe `id:nombre` cuando el upstream espera un nombre
+distinto del ID público, respetando las mayúsculas y los espacios internos del nombre. Una entrada
+simple como `default` usa ese valor para el ID y el nombre, igual que antes.
+
+```sh
+BACKEND=upstream UPSTREAM_URL=http://127.0.0.1:9000 \
+  ALLOWED_ORIGINS=https://blog.example VOICES='default,nathan:Nathan' \
+  node examples/moss-server/server.mjs
+```
+
+Con esa configuración, `GET /v1/audio/voices` anuncia `nathan` con el nombre `Nathan`.
+El componente puede seleccionarla con `voice="nathan"`. El servidor valida el ID del `POST`
+y envía `"voice": "Nathan"` a MOSS. Un ID desconocido devuelve HTTP `400`.
+Incluye `default` solo si el upstream lo acepta, o asígnale un nombre explícito con `default:Nathan`.
+La prueba con un upstream simulado se ejecuta con `pnpm test`.
 
 ## 4. CORS
 

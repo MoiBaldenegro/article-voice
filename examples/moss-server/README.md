@@ -15,7 +15,7 @@ ALLOWED_ORIGINS=http://localhost:5173 node server.mjs          # backend tone (p
 | --- | --- | --- |
 | `ALLOWED_ORIGINS` | — (obligatoria) | Orígenes permitidos, separados por comas. `*` solo para pruebas |
 | `PORT` / `HOST` | `8000` / `127.0.0.1` | Dónde escucha |
-| `VOICES` | `default` | Voces aceptadas en `voice` y publicadas en `GET /v1/audio/voices` (ids `[a-z0-9-]`, separados por comas) |
+| `VOICES` | `default` | Lista separada por comas de IDs `[a-z0-9-]` o entradas `id:nombre`. `upstream` recibe el nombre exacto. Una entrada simple usa el ID como nombre. |
 | `MAX_INPUT_CHARS` | `4000` | Máximo de caracteres por petición |
 | `BACKEND` | `tone` | `tone`, `command` o `upstream` |
 | `TTS_COMMAND` | — | Con `command`: lee texto por stdin, escribe PCM 16-bit mono 48 kHz por stdout |
@@ -24,7 +24,7 @@ ALLOWED_ORIGINS=http://localhost:5173 node server.mjs          # backend tone (p
 Ejemplos:
 
 ```sh
-BACKEND=upstream UPSTREAM_URL=http://127.0.0.1:9000 ALLOWED_ORIGINS=https://blog.example node server.mjs
+BACKEND=upstream UPSTREAM_URL=http://127.0.0.1:9000 ALLOWED_ORIGINS=https://blog.example VOICES='nathan:Nathan' node server.mjs
 BACKEND=command TTS_COMMAND="python mi_tts.py" ALLOWED_ORIGINS=https://blog.example node server.mjs
 ```
 

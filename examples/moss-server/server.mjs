@@ -10,7 +10,7 @@
 //            con MOSS-TTS-Nano), añadiendo la clave UPSTREAM_API_KEY si existe.
 //
 // Variables: PORT (8000), HOST (127.0.0.1), ALLOWED_ORIGINS (lista separada por comas; obligatoria,
-// `*` solo para probar), VOICES (lista, por defecto `default`), MAX_INPUT_CHARS (4000).
+// `*` solo para probar), VOICES (lista de id o id:nombre, por defecto `default`), MAX_INPUT_CHARS (4000).
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { pathToFileURL } from 'node:url';
@@ -27,7 +27,13 @@ export function loadConfig(env = process.env) {
     port: Number(env.PORT ?? 8000),
     host: env.HOST ?? '127.0.0.1',
     origins: list(env.ALLOWED_ORIGINS, ''),
-    voices: list(env.VOICES, 'default'),
+    voices: list(env.VOICES, 'default').map((entry) => {
+      const separator = entry.indexOf(':');
+      if (separator === -1) return { id: entry, name: entry };
+      const id = entry.slice(0, separator).trim();
+      const name = entry.slice(separator + 1).trim();
+      return { id, name: name || id };
+    }),
     maxChars: Number(env.MAX_INPUT_CHARS ?? 4000),
     backend: env.BACKEND ?? 'tone',
     command: env.TTS_COMMAND ?? '',
@@ -73,7 +79,7 @@ function runCommand(command, text) {
   });
 }
 
-async function synthesize(config, body) {
+async function synthesize(config, body, voiceName) {
   if (config.backend === 'command') return runCommand(config.command, body.input);
   if (config.backend === 'upstream') {
     const res = await fetch(new URL('/v1/audio/speech', config.upstreamUrl), {
@@ -82,7 +88,7 @@ async function synthesize(config, body) {
         'content-type': 'application/json',
         ...(config.upstreamKey ? { authorization: `Bearer ${config.upstreamKey}` } : {}),
       },
-      body: JSON.stringify({ ...body, response_format: 'pcm' }),
+      body: JSON.stringify({ ...body, voice: voiceName, response_format: 'pcm' }),
     });
     if (!res.ok) throw new Error(`upstream respondió ${res.status}`);
     return Buffer.from(await res.arrayBuffer());
@@ -131,8 +137,11 @@ export function createSpeechServer(config = loadConfig()) {
       if (req.headers.origin && !cors['access-control-allow-origin']) {
         return json(403, 'Origen no permitido');
       }
-      const voices = config.voices.map((id) => ({ id, name: id }));
-      return send(200, { 'content-type': 'application/json' }, JSON.stringify({ voices }));
+      return send(
+        200,
+        { 'content-type': 'application/json' },
+        JSON.stringify({ voices: config.voices }),
+      );
     }
     if (pathname !== '/v1/audio/speech' || req.method !== 'POST') return json(404, 'No encontrado');
     // Si el origen no está permitido, no se genera audio (el navegador igual lo bloquearía).
@@ -147,10 +156,11 @@ export function createSpeechServer(config = loadConfig()) {
       if (body.response_format !== undefined && body.response_format !== 'pcm') {
         return json(400, 'Solo se admite response_format "pcm"');
       }
-      if (typeof body.voice === 'string' && !config.voices.includes(body.voice)) {
+      const voice = config.voices.find(({ id }) => id === body.voice);
+      if (typeof body.voice === 'string' && !voice) {
         return json(400, `Voz desconocida: ${body.voice}`);
       }
-      const audio = await synthesize(config, body);
+      const audio = await synthesize(config, body, voice?.name ?? body.voice);
       send(200, { 'content-type': 'audio/pcm', 'x-sample-rate': String(SAMPLE_RATE) }, audio);
     } catch (e) {
       // No se registra el texto del artículo: solo el motivo.
