@@ -20,6 +20,7 @@ import {
   SelectEngine,
   SeekNarration,
   Segmenter,
+  SYSTEM_VOICE_LABEL,
   StopNarration,
   VoiceId,
   type ArticleSource,
@@ -590,7 +591,7 @@ export class ArticleVoiceElement extends BaseElement {
     const modelUrl = this.getAttribute('model-url');
     const ortWasmUrl = this.getAttribute('ort-wasm-url');
     const workerUrl = this.getAttribute('worker-url');
-    const engine = this.createEngine({
+    const request: EngineRequest = {
       kind: active.kind,
       ...(serverUrl ? { serverUrl } : {}),
       ...(modelUrl ? { modelUrl } : {}),
@@ -598,16 +599,17 @@ export class ArticleVoiceElement extends BaseElement {
       ...(workerUrl ? { workerUrl } : {}),
       language: article.language.value,
       rate: rate.value,
-    });
+    };
+    const primary = this.createEngine(request);
+    const engine =
+      active.kind === 'moss-server' && this.fallback !== 'none'
+        ? this.#withSystemVoiceFallback(primary, this.createEngine, request)
+        : primary;
     this.#engine = engine;
     await engine.prepare();
-    const wanted = this.#prefVoice ?? this.getAttribute('voice');
     const available = engine.voices();
     this.#syncVoices(available.map((v) => v.value));
-    const voice =
-      (wanted ? available.find((v) => v.value === wanted) : undefined) ??
-      available[0] ??
-      VoiceId.of('default');
+    const voice = this.#chooseNarrationVoice(available);
 
     const segments = new Segmenter().segment(
       article.blocks,
@@ -629,6 +631,77 @@ export class ArticleVoiceElement extends BaseElement {
     const play = new PlayNarration(this.#registry, engine, audio);
     const session = await this.#play(play, narration);
     this.#session = session;
+  }
+
+  #chooseNarrationVoice(available: readonly VoiceId[]): VoiceId {
+    const wanted = this.#prefVoice ?? this.getAttribute('voice');
+    return available.find((v) => v.value === wanted) ?? available[0] ?? VoiceId.of('default');
+  }
+
+  #withSystemVoiceFallback(
+    primary: SpeechEngine,
+    createEngine: NonNullable<ArticleVoiceElement['createEngine']>,
+    request: EngineRequest,
+  ): SpeechEngine {
+    const active = this.#active;
+    let engine = primary;
+    let serverDeliveredAudio = false;
+    let localVoice: VoiceId | undefined;
+    const switchToLocal = async (signal?: AbortSignal): Promise<boolean> => {
+      const local = createEngine({ ...request, kind: 'web-speech' });
+      try {
+        await local.prepare(signal);
+        if (signal?.aborted || this.#active !== active) return false;
+        const voices = local.voices();
+        localVoice = this.#chooseNarrationVoice(voices);
+        primary.dispose();
+        engine = local;
+        this.#active = { kind: 'web-speech', fallback: true };
+        this.#syncVoices(voices.map((v) => v.value));
+        this.#syncUi();
+        this.#emit(FALLBACK_EVENT, {
+          from: 'moss-server',
+          to: 'web-speech',
+          reason: 'server-synthesis-failed',
+          label: SYSTEM_VOICE_LABEL,
+        } satisfies FallbackEvent);
+        return true;
+      } finally {
+        if (engine !== local) local.dispose();
+      }
+    };
+    return {
+      get kind() {
+        return engine.kind;
+      },
+      prepare: (signal) => engine.prepare(signal),
+      voices: () => engine.voices(),
+      dispose: () => engine.dispose(),
+      async *synthesize(text, voice, signal) {
+        if (engine !== primary) {
+          yield* engine.synthesize(text, localVoice ?? voice, signal);
+          return;
+        }
+        try {
+          for await (const chunk of primary.synthesize(text, voice, signal)) {
+            serverDeliveredAudio = true;
+            yield chunk;
+          }
+          return;
+        } catch (error) {
+          if (
+            serverDeliveredAudio ||
+            signal?.aborted ||
+            !(error instanceof DomainError) ||
+            error.code !== 'AV_SERVER_ERROR'
+          ) {
+            throw error;
+          }
+          if (!(await switchToLocal(signal).catch(() => false))) throw error;
+        }
+        yield* engine.synthesize(text, localVoice ?? voice, signal);
+      },
+    };
   }
 
   async #play(play: PlayNarration, narration: Narration): Promise<NarrationSession> {

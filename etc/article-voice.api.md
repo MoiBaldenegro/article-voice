@@ -372,7 +372,7 @@ export interface FallbackEvent {
 }
 
 // @public (undocumented)
-export type FallbackReason = 'no-server-url' | 'server-unreachable';
+export type FallbackReason = 'no-server-url' | 'server-unreachable' | 'server-synthesis-failed';
 
 // @public
 export class HttpsUrl extends ValueObject<{

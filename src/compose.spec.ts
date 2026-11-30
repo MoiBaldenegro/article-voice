@@ -126,6 +126,113 @@ describe('composición de <article-voice>', () => {
   });
 
   it.each([
+    { scenario: 'respaldo permitido', fallback: undefined, servedFirstSegment: false },
+    { scenario: 'respaldo deshabilitado', fallback: 'none', servedFirstSegment: false },
+    { scenario: 'audio ya entregado', fallback: undefined, servedFirstSegment: true },
+  ])('maneja el POST 503 con $scenario', async ({ fallback, servedFirstSegment }) => {
+    const serverUrl = 'https://voice.example/';
+    const firstSegment = 'Primera entrada';
+    const localVoice: SystemVoice = {
+      name: 'Sabina',
+      voiceURI: 'sabina',
+      lang: 'es-MX',
+      localService: true,
+      default: false,
+    };
+    const remoteVoice = { ...localVoice, name: 'Remota', localService: false, default: true };
+    const speak = jest.fn((utterance: UtteranceLike) => queueMicrotask(() => utterance.onend?.()));
+    const getVoices = jest.fn(() => [remoteVoice, localVoice]);
+    Object.defineProperty(globalThis, 'speechSynthesis', {
+      value: { getVoices, speak, cancel: jest.fn() },
+      configurable: true,
+    });
+    Object.defineProperty(globalThis, 'SpeechSynthesisUtterance', {
+      value: class {
+        constructor(readonly text: string) {}
+      },
+      configurable: true,
+    });
+    const posts: string[] = [];
+    const fetch = jest.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === 'HEAD') return { status: 200 };
+      if (init?.method === 'GET') return { ok: true, json: async () => ({ voices: ['server'] }) };
+      expect(init?.method).toBe('POST');
+      posts.push(JSON.parse(String(init?.body)).input);
+      if (!servedFirstSegment || posts.length > 1) return { ok: false, status: 503 };
+      const chunks = [Uint8Array.of(0, 64)];
+      return {
+        ok: true,
+        status: 200,
+        body: {
+          getReader: () => ({
+            read: async () => ({ done: chunks.length === 0, value: chunks.shift() }),
+            cancel: async () => undefined,
+          }),
+        },
+      };
+    });
+    const previousFetch = Object.getOwnPropertyDescriptor(globalThis, 'fetch');
+    Object.defineProperty(globalThis, 'fetch', { value: fetch, configurable: true });
+    try {
+      const el = mountReader({
+        'server-url': serverUrl,
+        target: '.entry-content',
+        ...(fallback ? { fallback } : {}),
+      });
+      const audio = new InMemoryAudioOutput();
+      const enqueue = jest.spyOn(audio, 'enqueue');
+      el.createAudioOutput = () => audio;
+      const events: CustomEvent[] = [];
+      const errors: CustomEvent[] = [];
+      el.addEventListener('article-voice:fallback', (event) => events.push(event as CustomEvent));
+      el.addEventListener('article-voice:error', (event) => errors.push(event as CustomEvent));
+      const notice = el.shadowRoot?.querySelector<HTMLElement>('[part="meta"]');
+
+      await el.ready;
+      expect(fetch).toHaveBeenNthCalledWith(
+        1,
+        serverUrl,
+        expect.objectContaining({ method: 'HEAD' }),
+      );
+      expect(el.activeEngine).toEqual({ kind: 'moss-server', fallback: false });
+      expect(notice?.hidden).toBe(true);
+      await el.play();
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      expect(posts[0]).toBe(firstSegment);
+      expect(posts).toHaveLength(servedFirstSegment ? 2 : 1);
+
+      if (fallback === 'none' || servedFirstSegment) {
+        expect(el.state).toBe('error');
+        expect(errors.map(({ detail }) => detail.code)).toEqual(['AV_SERVER_ERROR']);
+        expect(el.activeEngine).toEqual({ kind: 'moss-server', fallback: false });
+        expect(events).toHaveLength(0);
+        expect(notice?.hidden).toBe(true);
+        expect(getVoices).not.toHaveBeenCalled();
+        expect(speak).not.toHaveBeenCalled();
+        expect(enqueue).toHaveBeenCalledTimes(servedFirstSegment ? 1 : 0);
+      } else {
+        expect(speak.mock.calls[0]?.[0]).toMatchObject({ text: firstSegment, voice: localVoice });
+        expect(el.activeEngine).toEqual({ kind: 'web-speech', fallback: true });
+        expect(el.voices.map(({ id }) => id)).toEqual(['sabina-es-mx']);
+        expect(events.map(({ detail }) => detail)).toEqual([
+          {
+            from: 'moss-server',
+            to: 'web-speech',
+            reason: 'server-synthesis-failed',
+            label: 'voz del sistema',
+          },
+        ]);
+        expect(notice?.hidden).toBe(false);
+        expect(notice?.textContent).toBe('Se usa la voz del sistema');
+        expect(errors).toHaveLength(0);
+      }
+    } finally {
+      if (previousFetch) Object.defineProperty(globalThis, 'fetch', previousFetch);
+      else Reflect.deleteProperty(globalThis, 'fetch');
+    }
+  });
+
+  it.each([
     { attribute: null, saved: null, expected: 'paulina-natural-es-mx' },
     { attribute: 'voz-quitada', saved: null, expected: 'paulina-natural-es-mx' },
     { attribute: 'sabina-es-mx', saved: null, expected: 'sabina-es-mx' },

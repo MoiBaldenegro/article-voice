@@ -1,6 +1,6 @@
 # Handoff
 
-- #64 terminado. `<article-voice>` acepta `target` como atributo y propiedad. Usa la primera coincidencia CSS del documento, incluso si el elemento carece de ID. `for` conserva prioridad. Cambiar o retirar `target` vuelve a detectar el contenido.
-- Las pruebas cubren selectores sin ID, cambios de selector, ausencia de coincidencia sin síntesis, selectores inválidos, `for` y autodetección. `pnpm verify` pasó 27 suites y 378 pruebas.
-- API Extractor validó el reporte con declaraciones generadas de forma aislada. El build habitual se detiene en esbuild por acceso denegado al resolver `tsup.config.ts` en el sandbox Windows.
-- Siguiente paso: la fábrica puede publicar los cambios del #64 y ejecutar el build estándar en CI. El trabajo pendiente ya está en los issues abiertos.
+- #65 terminado. Si moss-server devuelve `AV_SERVER_ERROR` antes de entregar PCM y el respaldo está permitido, el elemento retoma el segmento con una voz local. Actualiza `activeEngine`, muestra el aviso y emite una sola vez `article-voice:fallback` con motivo `server-synthesis-failed`.
+- Las pruebas cubren HEAD 200 y primer POST 503, `fallback="none"` y un POST 503 después de entregar PCM. `pnpm verify` pasó 27 suites y 381 pruebas. Chromium pasó las 6 pruebas E2E con un bundle de Vite y API Extractor validó el reporte con declaraciones generadas por separado.
+- El build estándar se detiene al resolver `tsup.config.ts` porque esbuild recibe acceso denegado en el sandbox Windows. Los servidores de prueba quedaron cerrados.
+- Siguiente paso para la fábrica: publicar el cambio del #65 y ejecutar el build estándar en CI. El trabajo de producto restante ya está en los issues abiertos.

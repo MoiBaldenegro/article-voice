@@ -8,7 +8,7 @@ import { EngineKind, type EngineKindValue } from '../domain/value-objects/Engine
 
 export const SYSTEM_VOICE_LABEL = 'voz del sistema';
 
-export type FallbackReason = 'no-server-url' | 'server-unreachable';
+export type FallbackReason = 'no-server-url' | 'server-unreachable' | 'server-synthesis-failed';
 
 export interface FallbackEvent {
   readonly from: 'moss-server' | 'auto';
