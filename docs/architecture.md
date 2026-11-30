@@ -1,6 +1,6 @@
 # Arquitectura
 
-Estado del código en main, revisión del #62 (2026-11-29). El diseño de referencia está en el
+Estado del código en main, revisión del #70 (2026-11-30). El diseño de referencia está en el
 [SAD](03-arquitectura/sad.md), los [ADRs](03-arquitectura/adr/README.md) y la
 [arquitectura interna](05-estandares/arquitectura-interna.md).
 
@@ -12,15 +12,18 @@ Estado del código en main, revisión del #62 (2026-11-29). El diseño de refere
 - **Elemento web.** `<article-voice>` registra sus controles en Shadow DOM. Expone atributos, métodos
   y eventos, presenta mensajes en es/en y conecta resaltado, preferencias de voz y velocidad
   persistidas en `localStorage` y controles de Media Session.
-- **Adaptadores de navegador.** `DomArticleSource` lee la página; `HighlightApiHighlighter` usa CSS
+- **Adaptadores de navegador.** `DomArticleSource` lee la página y permite elegir el artículo por ID
+  (`for`) o selector CSS (`target`). `HighlightApiHighlighter` usa CSS
   Custom Highlight; `WebAudioOutput` reproduce PCM mediante AudioWorklet. El sondeo HTTP se ejecuta
   al elegir motor. La composición inyecta estos adaptadores y los motores.
 - **Motores.** `auto` selecciona `moss-server` si responde el servidor configurado y emplea
-  `web-speech` como respaldo según la configuración. El primero transmite PCM desde
-  `POST /v1/audio/speech` y descubre IDs en `GET /v1/audio/voices`. El segundo sintetiza con las voces
-  locales de `speechSynthesis`. El prototipo MOSS en navegador vive en `spikes/`. La composición
-  publicada instancia Web Speech ante una solicitud explícita de `moss-browser`, aunque la
-  selección reporta `moss-browser`. La discrepancia se sigue en el [backlog](backlog.md).
+  `web-speech` como respaldo según la configuración. La sesión también puede activar el respaldo
+  ante `AV_SERVER_ERROR` antes del primer fragmento PCM. El servidor transmite PCM desde
+  `POST /v1/audio/speech` y descubre IDs en `GET /v1/audio/voices`. Web Speech habla con voces locales
+  de `speechSynthesis` y entrega un fragmento de silencio al terminar la locución para avanzar el
+  cursor. El runtime experimental de MOSS en navegador vive en `spikes/`. Cuando se solicita en el
+  elemento distribuido, este informa el uso de Web Speech si puede activar el respaldo, o emite
+  `AV_ENGINE_UNAVAILABLE` con `fallback="none"`.
 
 ## Stack y estructura
 
@@ -39,7 +42,7 @@ y ESLint, Prettier, API Extractor, publint, ATTW y size-limit verifican código 
 | `examples/`, `scripts/moss-e2e/` | Ejemplos HTML/React/Astro, servidor de referencia y prueba con MOSS real. |
 | `docs/04-diseno/ui/landing/`, `scripts/build-landing.sh` | Fuente y construcción de la demo estática. |
 | `spikes/t000-moss-browser/` | Prototipo con ONNX Runtime Web y mediciones del motor en navegador. |
-| `.github/workflows/` | CI, Release con Changesets y npm Trusted Publishing, Nightly opt-in y Pages. |
+| `.github/workflows/` | CI, Release con Changesets y tarball para publicación manual, Nightly opt-in con npm Trusted Publishing y Pages. |
 
 ## Cómo correr y probar
 
@@ -64,6 +67,8 @@ Para sintetizar con un servidor propio, sigue la [guía de moss-server](07-opera
 que incluye el arranque del servidor y las dependencias de `pnpm test:moss-real`. La demo estática
 se genera con `sh scripts/build-landing.sh _site`; se abre `_site/index.html` en el navegador.
 
-Release se ejecuta en main. Pages espera un Release exitoso, verifica el módulo de jsDelivr antes de
-desplegar y prueba la URL publicada después del despliegue. Consulta el
+Release se ejecuta en main y guarda un tarball tras comprobar que npm puede instalarlo y Node puede
+importarlo. Un mantenedor con permisos publica el artefacto en npm. Pages espera un Release exitoso,
+verifica en jsDelivr el módulo fijado en el snippet antes de desplegar y prueba la URL publicada
+después del despliegue. Consulta el
 [runbook de publicación](07-operacion/runbooks.md) y el [estado de la entrega](backlog.md).

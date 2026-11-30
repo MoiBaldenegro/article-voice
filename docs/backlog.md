@@ -1,44 +1,53 @@
 # Backlog
 
-Revisión del #62 (2026-11-29) contra la [visión](vision.md), el
-[contrato público](04-diseno/contrato-api-publica.md) y el
-[backlog por épicas](08-tareas/backlog.md). El reporte de la corrida describe un backlog de GitHub
-vacío. Se conserva la trazabilidad de #56, #60 y #61 según la memoria de la fábrica.
+Revisión del #70 (2026-11-30), en `main` (`f661e9d`), contra la [visión](vision.md), el
+[contrato público](04-diseno/contrato-api-publica.md) y el [backlog por épicas](08-tareas/backlog.md).
+El contexto de #70 indica que el backlog de GitHub está vacío.
 
 ## Pendientes en orden de prioridad
 
 | Prioridad | Trabajo | Criterio de salida |
 | --- | --- | --- |
-| p1 | Corregir la detección explícita por `target` (#62, RF-03/RN-03/RN-04). `ArticleVoiceElement` solo lee `for`. | Un selector elige un artículo sin ID y se vuelve a evaluar al cambiar el atributo. Un selector válido sin coincidencia emite `AV_ARTICLE_NOT_FOUND`. `for` y la autodetección tienen cobertura de regresión. |
-| p1 | Activar el respaldo cuando falla la primera síntesis aunque el sondeo haya pasado (#62, RN-13). | Una prueba con HEAD 200 y primer POST 503 verifica voz local, evento y aviso. Con `fallback="none"` se conserva `AV_SERVER_ERROR`. |
-| p1 | Mapear IDs públicos a nombres de voz del upstream en el servidor de referencia (#56, retomado en #62). | Dos IDs válidos descubiertos por el componente llegan al upstream con sus dos nombres correctos. La configuración anterior de `VOICES` sigue funcionando. |
-| p2 | Informar el motor real al solicitar `moss-browser` (#62, RF-16/RN-13). | La prueba del elemento publicado comprueba motor efectivo, evento y aviso al usar respaldo; con `fallback="none"` obtiene `AV_ENGINE_UNAVAILABLE`. README y contrato describen el comportamiento. |
+| p1 | Pausar y reanudar la locución de `web-speech` (RF-08). El elemento cambia a `paused` sin llamar a la pausa nativa. | Una prueba con voz local verifica pausa, reanudación de la misma locución, stop y Media Session. Saltar estando en pausa espera hasta reanudar. |
+| p1 | Elegir el idioma por el artículo o su ancestro (RN-10). Con `html[lang=en]` y un artículo bajo `lang=es` se selecciona la voz inglesa. Sin idioma en `html`, se emite `AV_UNSUPPORTED_LANGUAGE`. | El idioma explícito del componente prevalece. El artículo o su ancestro más cercano tienen prioridad sobre `html`, en autodetección y con `for` o `target`. |
+| p2 | Actualizar la velocidad durante la sesión de `web-speech` (RF-20/RN-08). Cambiar de 1 a 1.5 deja la siguiente locución a 1. | La siguiente locución usa la velocidad elegida sin reiniciar la sesión. Se verifica el selector, la propiedad `rate` y la persistencia. |
+| p2 | Aplicar la velocidad de `moss-server` una sola vez (RF-20/RN-08). A 1.5 se envía `speed: 1.5` y se configura la salida PCM a 1.5. | Un servidor falso que respeta `speed` demuestra que el efecto total coincide con lo elegido, incluso al cambiarlo durante la sesión. |
+| p2 | Medir el tiempo hasta el primer audio y los cortes con `moss-server` real. Reusar el arnés de #49. | Comando reproducible e informe con p95 de 20 repeticiones y cortes de una narración de 10 minutos, incluidos los límites de segmento. Comparación con ≤ 2 s y cero cortes. |
 
-## Entrega de la 0.2.0 (#60 y #61)
+## Entrega de la 0.2.0 (#60, #61 y #63)
 
-La configuración de Release y Pages de #60 está en main. En la revisión, npm devolvió `latest=0.1.0`,
-la versión 0.2.0 y su módulo de jsDelivr devolvieron HTTP 404, y la landing desplegada devolvió HTTP
-200 con el snippet de 0.1.0. Queda por completar la verificación de entrega de #60. El criterio es
-publicar 0.2.0, instalarla desde npm, obtener HTTP 200 en la ruta exacta del snippet y pasar las
-pruebas de la landing desplegada. #61 registró previamente el mismo desfase. Consultar el runbook
-RB-04 si Release vuelve a fallar.
+El registro de npm devuelve `latest=0.1.0`. La versión 0.2.0 en npm y su módulo en jsDelivr
+devuelven HTTP 404. La landing pública devuelve HTTP 200 y fija 0.1.0. Release prepara el tarball
+para publicación manual. Un mantenedor con permiso de publicar en npm debe publicar el tarball
+validado de 0.2.0 como `latest`, siguiendo el [procedimiento vigente](07-operacion/ci-cd.md#publicación-manual-desde-el-pr-de-versión).
+La entrega de #60 incluye instalar e importar la versión exacta publicada, comprobar HTTP 200 en
+la ruta de jsDelivr y actualizar y probar la landing publicada.
 
-## Estado del MVP
+## Evidencia del MVP
 
-- Implementados la detección automática y por ID, la segmentación, los dos motores del MVP, los
-  controles de reproducción, el resaltado, las preferencias, Media Session, i18n es/en y accesibilidad.
-  El [README](../README.md) documenta instalación, uso, desarrollo y pruebas.
-- #49 verificó el recorrido de MOSS con pesos reales y una voz. La incidencia de múltiples voces
-  pertenece al flujo añadido en #56.
-- `productionReady` queda en `false` por RF-03 incompleto, los bugs identificados y el snippet 0.2.0
-  inaccesible. No se identificaron issues p0 en el contexto recibido.
+- El código integra autodetección y selección explícita, extracción y segmentación, controles de
+  reproducción, los dos motores del MVP, resaltado, preferencias, Media Session, interfaz es/en y
+  accesibilidad con cobertura automatizada. El [README](../README.md) explica instalación, uso,
+  compilación y pruebas.
+- Las cuatro incidencias de #62 se cerraron en código. #64 añadió `target`, #65 añadió el respaldo
+  al fallar la primera síntesis, #66 mapeó los IDs de voz y #67 corrigió el motor efectivo al
+  solicitar `moss-browser`.
+- `pnpm verify` pasó con 27 suites y 385 pruebas después de normalizar localmente el CRLF de
+  `package.json` a LF. El archivo ya usa LF en Git. Pasaron 27 pruebas de Chromium entre paquete,
+  E2E con servidor falso, accesibilidad, audio y landing con verificación del CDN. Para paquete y
+  E2E se usó un ESM recién generado con Vite. El build estándar sigue sin verificar en este
+  sandbox de Windows porque esbuild recibió «Acceso denegado» al cargar `tsup.config.ts`.
+- #49 comprobó síntesis con pesos reales y avance de segmentos. Queda medir primer audio
+  reproducido y comprobar continuidad en una narración de diez minutos. Integrar el componente en
+  cinco minutos sigue siendo una métrica de la visión.
+- `productionReady` queda en `false` por los fallos de reproducción y selección de idioma y por la
+  entrega pendiente. En el contexto recibido no figuraban issues p0.
 
 ## Trabajo ya registrado
 
-- Protección de `main` (T-006) requiere configuración de administración del repositorio.
+- Protección de `main` (T-006) sigue en el backlog por épicas como ajuste de administración.
 - Tematización (T-054) y entrada `article-voice/auto` (T-055) siguen en el backlog por épicas.
 - El sitio estático de demostración de T-058 y los ejemplos por framework ya existen.
-- T-030 a T-033 corresponden al motor experimental. T-035 ya midió las variantes y
-  [ADR-0018](03-arquitectura/adr/0018-variante-del-modelo-y-entrega-de-pesos.md) mantiene
-  `moss-browser` fuera de `auto`; el último plan exige RTF ≤ 0,8 en WASM o ≤ 0,5 en WebGPU para
-  reconsiderarlo.
+- T-030 a T-033 corresponden a `moss-browser` experimental. T-035 ya midió las variantes del spike y
+  [ADR-0018](03-arquitectura/adr/0018-variante-del-modelo-y-entrega-de-pesos.md) mantiene ese motor
+  fuera de `auto`.
