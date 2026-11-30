@@ -135,3 +135,5 @@ Agrega entradas cortas y fechadas; no borres las de otros salvo que ya no sean c
 - 2026-11-30 · #86. Chromium confirmó que `Playback.renderProgress()` solo muestra la posición, aunque `progress.remainingMs` se actualiza al avanzar. RF-14/HU-08 CA-1 requiere el tiempo visible. Quedó propuesto un p1 que reutiliza la estimación existente y mantiene el presupuesto hasta `ready`. Los cuatro pendientes de #70 siguen registrados.
 
 - 2026-11-30 · #87. `Playback.renderProgress` reutiliza el getter público `progress` y muestra `m:ss` con techo a segundos durante playing y paused. El formato y los textos se mantienen en el módulo diferido de Play. La prueba de paquete confirmó 14 989 B min+gzip hasta `ready`.
+
+- 2026-11-30 · #88. Chromium confirmó dos brechas de interfaz en es/en. HU-08 CA-2 carece de botones de salto pese a la API de T-022; `Playback.step` descarta Anterior en el primer segmento. RF-15/HU-01 CA-1 omite del botón inicial la duración ya calculada por T-015. Ambas quedaron propuestas como p1. El build local de #87 mantuvo 14 989 B min+gzip hasta `ready`.

@@ -1,6 +1,6 @@
 # Handoff
 
-- 2026-11-30 · #87 implementado. El indicador de Playback combina la posición y el tiempo estimado de `progress.remainingMs` en formato `m:ss`, con segundos redondeados hacia arriba y textos en español e inglés. Se actualiza durante la reproducción y la pausa. Al detener o finalizar se limpian el texto y el título.
-- Las dos regresiones de Chromium comparan el texto con la API pública y comprueban Siguiente, Anterior, pausa, stop y fin natural. Pasaron `pnpm verify` (411 pruebas), API Extractor, 13 E2E, 3 pruebas de accesibilidad y 3 de paquete. El presupuesto hasta `article-voice:ready` dio 14 989 de 15 000 B min+gzip.
-- En este sandbox de Windows, tsup requirió una copia del proyecto bajo `temp/issue-87` con una unidad `subst`. Las suites de Chromium se ejecutaron con el build resultante y un lanzador local que cerró cada servidor en `finally`.
-- Siguiente paso. La fábrica puede publicar los cambios del #87 tras su verificación. Los pendientes del #70 ya figuran en el backlog y no se proponen issues nuevos. `productionReady: false`.
+- 2026-11-30 · #88 revisó `main` en `6e71561`. Se actualizaron `docs/architecture.md` y `docs/backlog.md` y se cerró la entrada de tiempo restante completada en #87.
+- `pnpm verify` pasó con 411 pruebas. Con el build local de #87 pasaron 19 pruebas de Chromium entre narración, paquete y accesibilidad. La carga hasta `article-voice:ready` midió 14 989 B min+gzip.
+- La revisión en es/en confirmó que faltan botones Anterior y Siguiente y que el botón inicial omite la duración calculada. `productionReady: false`. Los pendientes de idioma, velocidad y medición real de MOSS siguen registrados desde #70. La entrega de npm y Pages conserva sus referencias anteriores.
+- Siguiente paso. Procesar las dos propuestas p1 de `.factory/outbox/result.json` y conservar los pendientes del #70 en el orden de `docs/backlog.md`. La primera propuesta cubre HU-08 CA-2, incluido reiniciar el primer segmento con Anterior.

@@ -1,6 +1,6 @@
 # Arquitectura
 
-Estado de `main` tras el #85 (`8840a33`), revisado en #86 (2026-11-30). El diseño de referencia está en el
+Estado de `main` tras el #87 (`6e71561`), revisado en #88 (2026-11-30). El diseño de referencia está en el
 [SAD](03-arquitectura/sad.md), los [ADRs](03-arquitectura/adr/README.md) y la
 [arquitectura interna](05-estandares/arquitectura-interna.md).
 
@@ -12,9 +12,11 @@ Estado de `main` tras el #85 (`8840a33`), revisado en #86 (2026-11-30). El dise�
   en pausa, la sesión libera el registro y conserva el error y el cursor para reintentar con Play.
 - **Elemento web.** `<article-voice>` registra sus controles en Shadow DOM. Expone atributos, métodos
   y eventos, presenta mensajes en es/en y conecta resaltado, preferencias de voz y velocidad
-  persistidas en `localStorage` y controles de Media Session. La UI muestra el número de segmento.
-  La estimación de tiempo restante está disponible como `progress.remainingMs` (véase el
-  [backlog](backlog.md)). Cada elemento tiene su registro de
+  persistidas en `localStorage` y controles de Media Session. El controlador diferido muestra
+  la posición y `progress.remainingMs` como tiempo aproximado en formato `m:ss` durante la
+  reproducción y la pausa (#87). La duración previa está en `article.durationMs`. Los saltos
+  se invocan mediante `next()` y `previous()` o desde Media Session. El
+  [backlog](backlog.md) recoge lo que falta exponer en el lector. Cada elemento tiene su registro de
   narración. El turno de reproducción se coordina por documento: al iniciar o reanudar un lector,
   se pausa el anterior con su cursor y se transfieren los controles de Media Session (#76).
 - **Adaptadores de navegador.** `DomArticleSource` lee la página y permite elegir el artículo por ID
