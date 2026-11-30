@@ -2,6 +2,7 @@
  * @jest-environment jsdom
  */
 import { Segmenter } from '../../../libs/reader/src/core-api.js';
+import { rangeOf } from './rangeOf.js';
 import { DomArticleSource } from './DomArticleSource.js';
 import {
   HighlightApiHighlighter,
@@ -48,33 +49,33 @@ afterEach(() => {
   document.head.innerHTML = '';
 });
 
-describe('DomArticleSource.rangeOf', () => {
+describe('rangeOf', () => {
   it('mapea el texto normalizado al DOM a través de nodos inline', () => {
     const { source, article } = setup();
     const block = article.blocks[1];
     if (!block) throw new Error('sin bloque');
     const slice = (text: string): string | undefined => {
       const start = block.text.indexOf(text);
-      return source.rangeOf({ block: block.ref, start, end: start + text.length })?.toString();
+      return rangeOf(source, { block: block.ref, start, end: start + text.length })?.toString();
     };
     expect(slice('Primera frase con énfasis')).toBe('Primera   frase con énfasis');
     expect(slice('enlace.')).toBe('enlace.');
     expect(slice('Segunda frase aquí.')).toBe('Segunda frase aquí.');
     expect(slice('Tercera frase final.')).toBe('Tercera frase final.');
-    expect(source.rangeOf({ block: block.ref, start: 0, end: 9999 })).toBeUndefined();
+    expect(rangeOf(source, { block: block.ref, start: 0, end: 9999 })).toBeUndefined();
   });
 
   it('devuelve undefined si el bloque ya no está en el documento', () => {
     const { source, segments } = setup();
     document.body.innerHTML = '';
     const span = segments[1]?.spans[0];
-    expect(span && source.rangeOf(span)).toBeUndefined();
+    expect(span && rangeOf(source, span)).toBeUndefined();
   });
 
   it('no muta el DOM', () => {
     const { source, segments } = setup();
     const before = document.body.innerHTML;
-    for (const s of segments) for (const sp of s.spans) source.rangeOf(sp);
+    for (const s of segments) for (const sp of s.spans) rangeOf(source, sp);
     expect(document.body.innerHTML).toBe(before);
   });
 });
@@ -84,7 +85,7 @@ describe('HighlightApiHighlighter', () => {
     const map = install();
     const { source, segments } = setup();
     const before = document.body.innerHTML;
-    const h = new HighlightApiHighlighter(source, document);
+    const h = new HighlightApiHighlighter({ rangeOf: (span) => rangeOf(source, span) }, document);
     expect(h.supported).toBe(true);
     const last = segments[segments.length - 1];
     h.highlight(last?.spans ?? []);
@@ -99,7 +100,7 @@ describe('HighlightApiHighlighter', () => {
   it('reemplaza el resaltado anterior y añade una sola hoja ::highlight', () => {
     const map = install();
     const { source, segments } = setup();
-    const h = new HighlightApiHighlighter(source, document);
+    const h = new HighlightApiHighlighter({ rangeOf: (span) => rangeOf(source, span) }, document);
     h.highlight(segments[0]?.spans ?? []);
     const first = map.get(HIGHLIGHT_NAME);
     h.highlight(segments[1]?.spans ?? []);
@@ -111,8 +112,8 @@ describe('HighlightApiHighlighter', () => {
   it('clear no borra el resaltado de otra instancia', () => {
     const map = install();
     const { source, segments } = setup();
-    const a = new HighlightApiHighlighter(source, document);
-    const b = new HighlightApiHighlighter(source, document);
+    const a = new HighlightApiHighlighter({ rangeOf: (span) => rangeOf(source, span) }, document);
+    const b = new HighlightApiHighlighter({ rangeOf: (span) => rangeOf(source, span) }, document);
     a.highlight(segments[0]?.spans ?? []);
     b.highlight(segments[1]?.spans ?? []);
     a.clear();
@@ -122,7 +123,7 @@ describe('HighlightApiHighlighter', () => {
   it('sin Highlight API no hace nada ni falla', () => {
     const { source, segments } = setup();
     const before = document.documentElement.outerHTML;
-    const h = new HighlightApiHighlighter(source, document);
+    const h = new HighlightApiHighlighter({ rangeOf: (span) => rangeOf(source, span) }, document);
     expect(h.supported).toBe(false);
     expect(() => h.highlight(segments[0]?.spans ?? [])).not.toThrow();
     expect(() => h.clear()).not.toThrow();
@@ -147,7 +148,11 @@ describe('HighlightApiHighlighter', () => {
       const scrollTo = jest.fn();
       window.scrollTo = scrollTo as never;
       const { source, segments } = setup();
-      const h = new HighlightApiHighlighter(source, document, now);
+      const h = new HighlightApiHighlighter(
+        { rangeOf: (span) => rangeOf(source, span) },
+        document,
+        now,
+      );
       h.highlight(segments[0]?.spans ?? []);
       return scrollTo;
     }
@@ -169,7 +174,11 @@ describe('HighlightApiHighlighter', () => {
       const scrollTo = jest.fn();
       window.scrollTo = scrollTo as never;
       const { source, segments } = setup();
-      const h = new HighlightApiHighlighter(source, document, () => t);
+      const h = new HighlightApiHighlighter(
+        { rangeOf: (span) => rangeOf(source, span) },
+        document,
+        () => t,
+      );
       window.dispatchEvent(new Event('wheel'));
       t += SCROLL_IDLE_MS - 1;
       h.highlight(segments[0]?.spans ?? []);

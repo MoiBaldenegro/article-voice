@@ -16,6 +16,7 @@
 | ID | Métrica | Presupuesto | Cómo se mide | Falla CI |
 | --- | --- | --- | --- | --- |
 | RNF-PERF-01 | `dist/index.js` (elemento + núcleo) y sus imports estáticos min+gzip | ≤ 15 kB | `pnpm size:esm` | Sí |
+| RNF-PERF-12 | Módulos JavaScript del paquete solicitados al montar el lector hasta `article-voice:ready`, antes de Play | ≤ 15 kB | `pnpm test:package` en Chromium | Sí |
 | RNF-PERF-02 | Tarball de npm | ≤ 300 kB (sin pesos ni wasm) | script de CI | Sí |
 | RNF-PERF-03 | Coste de importar el módulo en la página | ≤ 5 ms de script en Ref-D | Playwright + trazas | Aviso |
 | RNF-PERF-04 | `onnxruntime-web` fuera del bundle principal | 0 bytes de ORT en `dist/index.js` | size-limit (`ignore` falla si aparece) | Sí |
@@ -84,6 +85,28 @@ el resaltado añaden 3 002 B min+gzip. La página con el lector montado usa **17
 `ready`, 4 675 B menos que #79 y 2 699 B por encima de RNF-PERF-12. La primera reproducción
 carga otros 7 069 B min+gzip. La suma de todos los módulos publicados es **24 768 B**,
 2 394 B más que el ESM monolítico de #79 al comprimir cada archivo por separado.
+
+### Lector montado hasta `ready` (#83)
+
+Ejecuta `pnpm exec playwright install chromium`, `pnpm size:esm` y `pnpm test:package`.
+La prueba abre `test/package/fixtures/snippet.html` en Chromium y registra las solicitudes
+de módulos de `dist/` hasta `article-voice:ready`, antes de pulsar Play. Guarda las rutas
+únicas, los bytes por archivo y la suma en `esm-hasta-ready.json` dentro del directorio
+de resultados de la prueba. Para medir cada módulo del build estándar de tsup usa la misma
+función que `pnpm size:esm`, con esbuild en modo ESM/ES2022 y gzip predeterminado de Node.
+
+Medición del 30 de noviembre de 2026, con Node 26.13.0, tsup 9.0.0, esbuild 0.28.2 y
+Playwright 1.65.1. El ESM de entrada tuvo el mismo SHA-256 con y sin `--metafile`.
+
+| Medición | #80 | #83 | Límite |
+| --- | ---: | ---: | ---: |
+| Entrada con imports estáticos (RNF-PERF-01) | 14 697 B | **14 990 B** | 15 000 B |
+| Hasta `article-voice:ready` (RNF-PERF-12) | 17 699 B | **14 990 B** | 15 000 B |
+
+Chromium solicitó únicamente `/dist/index.js` antes de `ready`. La detección del artículo
+viaja en la entrada y el resaltado se inicializa con la reproducción. El peso hasta
+`ready` baja 2 709 B respecto a #80. `api:check` confirma la API pública y las pruebas
+de paquete y E2E cubren el montaje, la reproducción y el resaltado.
 
 ## Presupuestos de la voz
 

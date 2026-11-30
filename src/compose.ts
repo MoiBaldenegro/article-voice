@@ -1,5 +1,6 @@
 // Composición: une la UI con los adaptadores reales (ui no importa infrastructure).
 import { BrowserDeviceCapabilities } from './infrastructure/device/BrowserDeviceCapabilities.js';
+import { DomArticleSource } from './infrastructure/dom/DomArticleSource.js';
 import { createHttpServerProbe } from './infrastructure/net/HttpServerProbe.js';
 import { browserAdapters } from './ui/browser-adapters.js';
 import { ArticleVoiceElement } from './ui/ArticleVoiceElement.js';
@@ -12,12 +13,13 @@ export class ComposedArticleVoiceElement extends ArticleVoiceElement {
 
   constructor() {
     super();
+    let source: DomArticleSource | undefined;
     browserAdapters.set(this, {
-      playback: () => import('./playback-adapters.js'),
-      content: async () => {
-        const { createContentAdapters } = await import('./content-adapters.js');
-        return createContentAdapters(this.ownerDocument);
-      },
+      content: () => (source ??= new DomArticleSource(this.ownerDocument)),
+      playback: () =>
+        import('./playback-adapters.js').then(({ createPlaybackAdapters }) =>
+          createPlaybackAdapters(source, this.ownerDocument),
+        ),
     });
   }
 }

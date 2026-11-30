@@ -13,14 +13,6 @@ export interface PreferencesStore {
   save(patch: Preferences): void;
 }
 
-function storage(): Storage | undefined {
-  try {
-    return typeof localStorage === 'undefined' ? undefined : localStorage;
-  } catch {
-    return undefined; // acceso denegado (p. ej. cookies bloqueadas)
-  }
-}
-
 export function parsePreferences(raw: string | null | undefined): Preferences {
   if (!raw) return {};
   try {
@@ -39,17 +31,15 @@ export function parsePreferences(raw: string | null | undefined): Preferences {
 export const localStoragePreferences: PreferencesStore = {
   load(): Preferences {
     try {
-      return parsePreferences(storage()?.getItem(PREFERENCES_KEY));
+      return parsePreferences(localStorage.getItem(PREFERENCES_KEY));
     } catch {
       return {};
     }
   },
   save(patch: Preferences): void {
     try {
-      const s = storage();
-      if (!s) return;
-      const merged = { ...parsePreferences(s.getItem(PREFERENCES_KEY)), ...patch };
-      s.setItem(PREFERENCES_KEY, JSON.stringify(merged));
+      const merged = { ...parsePreferences(localStorage.getItem(PREFERENCES_KEY)), ...patch };
+      localStorage.setItem(PREFERENCES_KEY, JSON.stringify(merged));
     } catch {
       // cuota llena o acceso denegado: la preferencia solo vale para esta página
     }

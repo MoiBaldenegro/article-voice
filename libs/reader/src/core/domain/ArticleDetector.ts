@@ -73,20 +73,20 @@ export class ArticleDetector {
     if (explicitId !== undefined) {
       const found = candidates.find((c) => c.id === explicitId);
       if (!found) return { ok: false, code: 'AV_ARTICLE_NOT_FOUND' };
-      return this.check(found, 'explicit', minWords);
+      return this.#check(found, 'explicit', minWords);
     }
 
     const eligible = candidates.filter(isEligible);
     if (eligible.length === 0) return { ok: false, code: 'AV_ARTICLE_NOT_FOUND' };
 
     const article = only(eligible.filter((c) => c.tag === 'article'));
-    if (article) return this.check(article, 'single-article', minWords);
+    if (article) return this.#check(article, 'single-article', minWords);
 
     const body = only(eligible.filter((c) => c.isArticleBody === true));
-    if (body) return this.check(body, 'article-body', minWords);
+    if (body) return this.#check(body, 'article-body', minWords);
 
     const main = only(eligible.filter((c) => c.tag === 'main'));
-    if (main) return this.check(main, 'single-main', minWords);
+    if (main) return this.#check(main, 'single-main', minWords);
 
     // Desempate estable: gana el primero en orden de documento.
     let best = eligible[0] as ArticleCandidate;
@@ -98,14 +98,10 @@ export class ArticleDetector {
         bestScore = s;
       }
     }
-    return this.check(best, 'density', minWords);
+    return this.#check(best, 'density', minWords);
   }
 
-  private check(
-    candidate: ArticleCandidate,
-    rule: DetectionRule,
-    minWords: MinWords,
-  ): DetectionResult {
+  #check(candidate: ArticleCandidate, rule: DetectionRule, minWords: MinWords): DetectionResult {
     if (candidate.wordCount < minWords.value) return { ok: false, code: 'AV_ARTICLE_TOO_SHORT' };
     return { ok: true, candidate, rule };
   }

@@ -4,9 +4,9 @@
 
 import {
   Article,
+  DEFAULT_MIN_WORDS,
   DetectArticle,
   DomainError,
-  ResourceNotFoundError,
   EngineKind,
   HttpsUrl,
   MinWords,
@@ -25,23 +25,25 @@ import { localStoragePreferences, type PreferencesStore } from './preferences.js
 import type { Playback } from './Playback.js';
 import { browserAdapters } from './browser-adapters.js';
 
-import { messagesFor, resolveUiLanguage, type Messages } from './i18n/index.js';
+import { messagesFor, resolveUiLanguage } from './i18n/index.js';
 
 const STYLES = `
 :host { display: inline-block; font-family: var(--av-font, system-ui, sans-serif); color: var(--av-text, #1a1a1a); }
 :host([hidden]) { display: none; }
 [part="root"] { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 44px; padding: 4px 8px; background: var(--av-surface, #fff); border: 1px solid var(--av-border, #d0d0d0); border-radius: var(--av-radius, 8px); }
 [part="controls"] { display: flex; gap: 8px; }
-button { min-height: 36px; padding: 0 14px; font: inherit; color: #fff; background: var(--av-accent, #0b5fff); border: 0; border-radius: var(--av-radius, 8px); cursor: pointer; }
+button, select { min-height: 36px; font: inherit; border-radius: var(--av-radius, 8px); }
+button { padding: 0 14px; color: #fff; background: var(--av-accent, #0b5fff); border: 0; cursor: pointer; }
 button:hover:not(:disabled) { background: var(--av-accent-hover, #0847c4); }
 button:disabled { opacity: 0.6; cursor: not-allowed; }
-button:focus-visible { outline: 2px solid var(--av-accent, #0b5fff); outline-offset: 2px; box-shadow: 0 0 0 4px var(--av-surface, #fff); }
+button:focus-visible, select:focus-visible { outline: 2px solid var(--av-accent, #0b5fff); outline-offset: 2px; }
+button:focus-visible { box-shadow: 0 0 0 4px var(--av-surface, #fff); }
 [hidden] { display: none !important; }
 label { display: inline-flex; align-items: center; gap: 4px; font-size: 0.875rem; }
-select { min-height: 36px; font: inherit; color: inherit; background: var(--av-surface, #fff); border: 1px solid var(--av-border, #d0d0d0); border-radius: var(--av-radius, 8px); }
-select:focus-visible { outline: 2px solid var(--av-accent, #0b5fff); outline-offset: 2px; }
-[part="progress"], [part="meta"] { margin: 0; font-size: 0.875rem; color: var(--av-text-secondary, #595959); }
-[part="error"] { margin: 0; font-size: 0.875rem; color: #b00020; }
+select { color: inherit; background: var(--av-surface, #fff); border: 1px solid var(--av-border, #d0d0d0); }
+[part="progress"], [part="meta"], [part="error"] { margin: 0; font-size: 0.875rem; }
+[part="progress"], [part="meta"] { color: var(--av-text-secondary, #595959); }
+[part="error"] { color: #b00020; }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 `;
@@ -142,10 +144,10 @@ export class ArticleVoiceElement extends BaseElement {
   #durationMs = 0;
   #state: ArticleVoiceState = 'idle';
   #run = 0;
-  #content: Promise<void> | undefined;
-  #loadingPlayback: AbortController | undefined;
+  #loadingPlayback: object | undefined;
   #parts: {
     root: HTMLElement;
+    controls: HTMLElement;
     meta: HTMLElement;
     play: HTMLButtonElement;
     pause: HTMLButtonElement;
@@ -158,7 +160,6 @@ export class ArticleVoiceElement extends BaseElement {
     voiceSelect: HTMLSelectElement;
     voiceLabel: HTMLLabelElement;
   } | null = null;
-  #controls: HTMLElement | null = null;
   #prefRate: number | undefined;
   #prefVoice: string | undefined;
   #errorCode: string | undefined;
@@ -185,28 +186,19 @@ export class ArticleVoiceElement extends BaseElement {
     };
   }
   get progress(): ArticleVoiceProgress {
-    const n = this.#playback?.narration;
-    const segments = n?.segments.length ?? 0;
-    const segment = n ? n.cursor : 0;
-    const total = this.#durationMs;
-    const remainingMs =
-      segments === 0 ? total : Math.round((total * (segments - segment)) / segments);
-    return { segment, segments, remainingMs };
-  }
-  get voices(): ReadonlyArray<{ id: string; name: string; languages: string[] }> {
-    if (!this.#playback?.engine || !this.#article) return [];
-    try {
-      return this.#playback?.engine.voices().map((v) => ({
-        id: v.value,
-        name: v.value,
-        languages: [this.#article?.language.value ?? ''],
-      }));
-    } catch {
-      return [];
-    }
+    return (
+      this.#playback?.progress(this.#durationMs) ?? {
+        segment: 0,
+        segments: 0,
+        remainingMs: this.#durationMs,
+      }
+    );
   }
 
-  // ── Propiedades equivalentes a los atributos ─────────────────────────────────────────
+  get voices(): ReadonlyArray<{ id: string; name: string; languages: string[] }> {
+    return this.#article ? (this.#playback?.voices(this.#article.language.value) ?? []) : [];
+  }
+
   get htmlFor(): string | null {
     return this.getAttribute('for');
   }
@@ -262,10 +254,8 @@ export class ArticleVoiceElement extends BaseElement {
     this.#reflect('voice', v);
   }
   get rate(): number {
-    const raw = this.getAttribute('rate');
-    if (raw === null) return PlaybackRate.DEFAULT.value;
     try {
-      return PlaybackRate.from(raw).value;
+      return this.#parseRate().value;
     } catch {
       return PlaybackRate.DEFAULT.value;
     }
@@ -274,12 +264,10 @@ export class ArticleVoiceElement extends BaseElement {
     this.setAttribute('rate', String(v));
   }
   get minWords(): number {
-    const raw = this.getAttribute('min-words');
-    if (raw === null) return 120;
     try {
-      return MinWords.from(raw).value;
+      return this.#parseMinWords().value;
     } catch {
-      return 120;
+      return DEFAULT_MIN_WORDS;
     }
   }
   set minWords(v: number) {
@@ -323,8 +311,7 @@ export class ArticleVoiceElement extends BaseElement {
       return;
     }
     if (name === 'no-highlight') {
-      if (this.noHighlight) this.#playback?.syncHighlight('idle');
-      else this.#playback?.syncHighlight(this.#state);
+      this.#playback?.syncHighlight(this.#state);
       return;
     }
     if (name === 'voice' || name === 'confirm-download') return;
@@ -337,21 +324,15 @@ export class ArticleVoiceElement extends BaseElement {
     await this.ready;
     if (this.#playback?.resume()) return;
     try {
-      if (!this.#article) await this.#detect();
+      if (!this.#article) this.#detect();
+      if (this.#loadingPlayback || this.#state === 'preparing') return;
       const article = this.#article;
-      if (!article)
-        throw new ResourceNotFoundError('AV_ARTICLE_NOT_FOUND', 'No hay artículo que leer', {
-          recoverable: true,
-        });
-      if (!this.#active)
-        throw new ResourceNotFoundError('AV_ENGINE_UNAVAILABLE', 'Ningún motor disponible');
-      if (this.#state === 'preparing') return;
-      const playback = this.#playback ?? (await this.#loadPlayback());
+      const playback = this.#playback ?? (await this.#loadPlayback(!!article && !!this.#active));
       await playback?.start(article);
     } catch (error) {
       const detail = toErrorDetail(error);
       this.#errorCode = detail.code;
-      this.#emit('article-voice:error', detail);
+      this.#emit('error', detail);
       this.#setState('error');
       throw error;
     }
@@ -363,7 +344,6 @@ export class ArticleVoiceElement extends BaseElement {
 
   stop(): void {
     if (this.#loadingPlayback) {
-      this.#loadingPlayback.abort();
       this.#loadingPlayback = undefined;
       this.#setState('idle');
     } else {
@@ -381,45 +361,39 @@ export class ArticleVoiceElement extends BaseElement {
 
   /** Vuelve a detectar el artículo (contenido cargado después). */
   async refresh(): Promise<void> {
-    this.ready = this.#detect();
-    await this.ready;
+    this.#detect();
+    this.ready = Promise.resolve();
   }
 
   // ── Interno ──────────────────────────────────────────────────────────────────────────
-  async #loadPlayback(): Promise<Playback | undefined> {
-    const loading = new AbortController();
+  async #loadPlayback(canPlay: boolean): Promise<Playback | undefined> {
+    const loading = {};
     this.#loadingPlayback = loading;
-    this.#setState('preparing');
+    if (canPlay) this.#setState('preparing');
     try {
-      const defaults =
-        this.createEngine && this.createAudioOutput
-          ? undefined
-          : browserAdapters.get(this)?.playback();
-      const [{ Playback }, adapters] = await Promise.all([import('./Playback.js'), defaults]);
-      if (loading.signal.aborted) return;
-      this.createEngine ??= adapters?.createEngine;
-      this.createAudioOutput ??= adapters?.createAudioOutput;
-      this.#playback = new Playback(this, {
-        active: () => this.#active,
-        state: () => this.#state,
+      const [{ createPlayback }, adapters] = await Promise.all([
+        import('./Playback.js'),
+        browserAdapters.get(this)?.playback(),
+      ]);
+      if (this.#loadingPlayback !== loading) return;
+      this.#playback = createPlayback(this, adapters, {
         rate: () => this.#effectiveRate(),
-        wantedVoice: () => this.#prefVoice ?? this.voice,
-        fallback: (active, voices) => {
+        preferredVoice: () => this.#prefVoice,
+        voiceControls: () => this.#parts,
+        fallback: (active) => {
           this.#active = active;
-          this.#syncVoices(voices);
           this.#syncUi();
         },
         setState: (state) => this.#setState(state),
-        syncVoices: (voices) => this.#syncVoices(voices),
         emit: (type, detail) => this.#emit(type, detail),
-        reportError: (error) => this.#emit('article-voice:error', toErrorDetail(error)),
+        reportError: (error) => this.#emit('error', toErrorDetail(error)),
         error: (code) => {
           this.#errorCode = code;
         },
       });
       return this.#playback;
     } catch (error) {
-      if (!loading.signal.aborted) throw error;
+      if (this.#loadingPlayback === loading) throw error;
     } finally {
       if (this.#loadingPlayback === loading) this.#loadingPlayback = undefined;
     }
@@ -432,59 +406,56 @@ export class ArticleVoiceElement extends BaseElement {
 
   #buildTemplate(): void {
     const root = this.attachShadow({ mode: 'open' });
-    const style = document.createElement('style');
+    const doc = this.ownerDocument;
+    function part<K extends keyof HTMLElementTagNameMap>(tag: K, name: string) {
+      const el = doc.createElement(tag);
+      el.setAttribute('part', name);
+      return el;
+    }
+    const style = doc.createElement('style');
     style.textContent = STYLES;
-    const wrapper = document.createElement('div');
-    wrapper.setAttribute('part', 'root');
-    const controls = document.createElement('div');
-    controls.setAttribute('part', 'controls');
+    const wrapper = part('div', 'root');
+    const controls = part('div', 'controls');
     controls.setAttribute('role', 'group');
-    const button = (part: string, onClick: () => void): HTMLButtonElement => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.setAttribute('part', part);
-      b.addEventListener('click', onClick);
-      return b;
+    const button = (name: string, click: () => void) => {
+      const el = part('button', name);
+      el.type = 'button';
+      el.addEventListener('click', click);
+      return el;
     };
-    const play = button('play', () => {
-      void this.play().catch(() => undefined);
-    });
+    const play = button('play', () => void this.play().catch(() => undefined));
     const pause = button('pause', () => this.pause());
     const stop = button('stop', () => this.stop());
-    const progress = document.createElement('div');
-    progress.setAttribute('part', 'progress');
-    const meta = document.createElement('p');
-    meta.setAttribute('part', 'meta');
+    const progress = part('div', 'progress');
+    const meta = part('p', 'meta');
     meta.hidden = true;
     // Región en vivo siempre presente: anuncia cada cambio de estado una sola vez.
-    const live = document.createElement('div');
+    const live = doc.createElement('div');
     live.setAttribute('role', 'status');
     live.setAttribute('aria-live', 'polite');
     live.setAttribute('aria-atomic', 'true');
     live.className = 'sr-only';
-    const alert = document.createElement('p');
-    alert.setAttribute('part', 'error');
+    const alert = part('p', 'error');
     alert.hidden = true;
-    const speed = document.createElement('select');
-    speed.setAttribute('part', 'speed');
-    for (const v of RATE_OPTIONS) speed.append(new Option(`${v}�`, String(v)));
+    const speed = part('select', 'speed');
+    for (const v of RATE_OPTIONS) speed.append(new Option(`${v}×`, String(v)));
     speed.addEventListener('change', () => this.#chooseRate(Number(speed.value)));
-    const speedLabel = document.createElement('label');
-    speedLabel.setAttribute('part', 'speed-label');
-    const speedText = document.createElement('span');
-    speedLabel.append(speedText, speed);
-    const voiceSelect = document.createElement('select');
-    voiceSelect.setAttribute('part', 'voice');
+    const voiceSelect = part('select', 'voice');
     voiceSelect.addEventListener('change', () => this.#chooseVoice(voiceSelect.value));
-    const voiceLabel = document.createElement('label');
-    voiceLabel.setAttribute('part', 'voice-label');
+    const label = (name: string, select: HTMLSelectElement) => {
+      const el = part('label', name);
+      el.append(doc.createElement('span'), select);
+      return el;
+    };
+    const speedLabel = label('speed-label', speed);
+    const voiceLabel = label('voice-label', voiceSelect);
     voiceLabel.hidden = true;
-    voiceLabel.append(document.createElement('span'), voiceSelect);
     controls.append(play, pause, stop);
     wrapper.append(controls, speedLabel, voiceLabel, progress, meta, alert, live);
     root.append(style, wrapper);
     this.#parts = {
       root: wrapper,
+      controls,
       meta,
       play,
       pause,
@@ -497,14 +468,13 @@ export class ArticleVoiceElement extends BaseElement {
       voiceSelect,
       voiceLabel,
     };
-    this.#controls = controls;
   }
 
   async #setup(): Promise<void> {
     const run = ++this.#run;
     await this.#selectEngine(run);
     if (run !== this.#run) return;
-    if (this.articleSource !== EMPTY_SOURCE || browserAdapters.has(this)) await this.#detect(run);
+    if (this.articleSource !== EMPTY_SOURCE || browserAdapters.has(this)) this.#detect(run);
   }
 
   async #selectEngine(run: number): Promise<void> {
@@ -522,89 +492,80 @@ export class ArticleVoiceElement extends BaseElement {
       const out = await new SelectEngine(this.capabilities, this.probe, (e) =>
         events.push(e),
       ).execute({
-        ...(engine ? { engine } : {}),
-        ...(serverUrl ? { serverUrl } : {}),
+        engine: engine ?? EngineKind.DEFAULT,
+        serverUrl,
         mossBrowserAvailable: this.mossBrowserAvailable,
         fallback,
       });
       if (run !== this.#run) return; // llegó una selección más nueva
       this.#active = { kind: out.kind, fallback: out.fallback };
       this.#syncUi();
-      for (const detail of events) this.#emit(FALLBACK_EVENT, detail);
+      for (const detail of events) this.#emit('fallback', detail);
     } catch (error) {
       if (run !== this.#run) return;
-      this.#emit('article-voice:error', toErrorDetail(error));
+      this.#emit('error', toErrorDetail(error));
     }
   }
 
-  async #detect(run = this.#run): Promise<void> {
+  #detect(run = this.#run): void {
     try {
       const adapters = browserAdapters.get(this);
-      if (adapters && this.articleSource === EMPTY_SOURCE) {
-        this.#content ??= adapters
-          .content()
-          .then(({ articleSource, highlighter }) => {
-            if (this.articleSource !== EMPTY_SOURCE) return;
-            this.articleSource = articleSource;
-            this.highlighter ??= highlighter;
-          })
-          .finally(() => {
-            this.#content = undefined;
-          });
-        await this.#content;
-      }
+      if (adapters && this.articleSource === EMPTY_SOURCE) this.articleSource = adapters.content();
       if (run !== this.#run) return;
-      const minWords = this.#option(() => MinWords.from(this.getAttribute('min-words') ?? '120'));
-      const rate = this.#option(() => PlaybackRate.from(this.getAttribute('rate') ?? '1'));
+      const minWords = this.#option(() => this.#parseMinWords()) ?? MinWords.of(DEFAULT_MIN_WORDS);
+      const rate = this.#effectiveRateFromAttribute();
       const explicitId = this.getAttribute('for') ?? undefined;
       const target = this.target;
       const lang = this.getAttribute('lang') || undefined;
       const out = new DetectArticle(this.articleSource).execute({
         ...(explicitId ? { explicitId } : {}),
         ...(target !== null ? { target } : {}),
-        ...(minWords ? { minWords } : {}),
-        ...(rate ? { rate } : {}),
+        minWords,
+        rate,
         ...(lang ? { language: lang } : {}),
       });
       this.#article = out.article;
       this.#durationMs = out.estimatedDurationMs;
       this.#syncUi();
       if (out.warnings.length > 0) {
-        this.#emit('article-voice:error', {
+        this.#emit('error', {
           code: 'AV_INPUT_TOO_LARGE',
           message: 'El artículo supera el límite y se recortó',
         });
       }
-      this.#emit('article-voice:ready', { article: this.article });
+      this.#emit('ready', { article: this.article });
     } catch (error) {
       if (run !== this.#run) return;
       this.#article = null;
       this.#durationMs = 0;
       this.#syncUi();
-      this.#emit('article-voice:error', toErrorDetail(error));
+      this.#emit('error', toErrorDetail(error));
     }
   }
 
   #setState(state: ArticleVoiceState): void {
     const previous = this.#state;
-    if (state === previous) {
-      this.#syncUi();
-      return;
+    if (state !== previous) {
+      this.#state = state;
+      this.#playback?.syncMediaSession(state);
     }
-    this.#state = state;
-    this.#playback?.syncMediaSession(state);
     this.#syncUi();
-    this.#emit('article-voice:statechange', { state, previous });
+    if (state !== previous) this.#emit('statechange', { state, previous });
   }
 
   #applyRate(): void {
-    const n = this.#playback?.narration;
     const rate = this.#effectiveRate();
     this.#syncSpeed();
-    if (n) {
-      n.setRate(rate);
-      this.#playback?.audio?.setRate(rate.value);
-    }
+    this.#playback?.setRate(rate);
+  }
+
+  #parseMinWords(): MinWords {
+    return MinWords.from(this.getAttribute('min-words') ?? DEFAULT_MIN_WORDS);
+  }
+
+  #parseRate(): PlaybackRate {
+    const raw = this.getAttribute('rate');
+    return raw === null ? PlaybackRate.DEFAULT : PlaybackRate.from(raw);
   }
 
   #validRate(v: number): number | undefined {
@@ -618,10 +579,11 @@ export class ArticleVoiceElement extends BaseElement {
   /** Lo recordado manda sobre el atributo; un atributo inv�lido emite AV_INVALID_OPTION. */
   #effectiveRate(): PlaybackRate {
     if (this.#prefRate !== undefined) return PlaybackRate.from(this.#prefRate);
-    return (
-      this.#option(() => PlaybackRate.from(this.getAttribute('rate') ?? '1')) ??
-      PlaybackRate.DEFAULT
-    );
+    return this.#effectiveRateFromAttribute();
+  }
+
+  #effectiveRateFromAttribute(): PlaybackRate {
+    return this.#option(() => this.#parseRate()) ?? PlaybackRate.DEFAULT;
   }
 
   #chooseRate(value: number): void {
@@ -641,23 +603,8 @@ export class ArticleVoiceElement extends BaseElement {
   #syncSpeed(): void {
     const speed = this.#parts?.speed;
     if (!speed) return;
-    const current = this.#prefRate ?? this.#attrRate();
+    const current = this.#prefRate ?? this.rate;
     speed.value = String(current);
-  }
-
-  #attrRate(): number {
-    const raw = this.getAttribute('rate');
-    return (raw === null ? undefined : this.#validRate(Number(raw))) ?? PlaybackRate.DEFAULT.value;
-  }
-
-  #syncVoices(ids: readonly string[]): void {
-    const p = this.#parts;
-    if (!p) return;
-    const sel = p.voiceSelect;
-    sel.replaceChildren(...ids.map((id) => new Option(id, id)));
-    const chosen = this.#prefVoice ?? this.getAttribute('voice');
-    if (chosen && ids.includes(chosen)) sel.value = chosen;
-    p.voiceLabel.hidden = ids.length < 2;
   }
 
   /** Un atributo inválido emite AV_INVALID_OPTION y se usa el valor por defecto. */
@@ -665,59 +612,57 @@ export class ArticleVoiceElement extends BaseElement {
     try {
       return parse();
     } catch (error) {
-      this.#emit('article-voice:error', toErrorDetail(error));
+      this.#emit('error', toErrorDetail(error));
       return undefined;
     }
-  }
-
-  #messages(): Messages {
-    return messagesFor(
-      resolveUiLanguage(
-        this.#article?.language.value,
-        this.getAttribute('lang'),
-        typeof document === 'undefined' ? undefined : document.documentElement.lang,
-      ),
-    );
   }
 
   #syncUi(): void {
     const p = this.#parts;
     if (!p) return;
-    const t = this.#messages();
+    const language = resolveUiLanguage(
+      this.#article?.language.value,
+      this.getAttribute('lang'),
+      this.ownerDocument.documentElement.lang,
+    );
+    const t = messagesFor(language);
     const s = this.#state;
     const fallback = this.#active?.fallback === true;
     p.meta.textContent = fallback ? t.fallback : '';
     p.meta.hidden = !fallback;
-    const canPlay = this.#article !== null && this.#active !== null;
-    p.play.hidden = s === 'playing' || s === 'preparing';
-    p.play.disabled = !canPlay;
+    const playing = s === 'playing';
+    const preparing = s === 'preparing';
+    p.play.hidden = playing || preparing;
+    p.play.disabled = !this.#article || !this.#active;
     p.play.textContent = s === 'paused' ? t.resume : t.play;
     p.pause.textContent = t.pause;
     p.stop.textContent = t.stop;
     p.speedLabel.firstElementChild!.textContent = t.speed;
     p.voiceLabel.firstElementChild!.textContent = t.voice;
-    p.speed.disabled = s === 'preparing';
-    p.pause.hidden = s !== 'playing';
-    p.stop.hidden = s !== 'playing' && s !== 'paused' && s !== 'preparing';
-    this.#controls?.setAttribute('aria-label', t.group);
-    p.root.setAttribute('aria-busy', String(s === 'preparing'));
-    const { segment, segments } = this.progress;
-    p.progress.textContent = segments > 0 ? `${segment + 1}/${segments}` : '';
-    if (segments > 0) p.progress.setAttribute('title', t.progress(segment + 1, segments));
-    else p.progress.removeAttribute('title');
-    p.alert.textContent = s === 'error' ? (t.errors[this.#errorCode ?? ''] ?? t.genericError) : '';
+    p.speed.disabled = preparing;
+    p.pause.hidden = !playing;
+    p.stop.hidden = !p.play.hidden && s !== 'paused';
+    p.controls.setAttribute('aria-label', t.group);
+    p.root.setAttribute('aria-busy', String(preparing));
+    this.#playback?.renderProgress(p.progress, language);
+    p.alert.textContent =
+      s === 'error'
+        ? (this.#playback?.errorMessage(language, this.#errorCode) ?? t.genericError)
+        : '';
     p.alert.hidden = s !== 'error';
     p.root.dataset['state'] = s;
     // Anuncio único por estado: solo playing, paused y error (HU-09 CA-2).
     if (s !== this.#announced) {
       this.#announced = s;
       p.live.textContent =
-        s === 'error' ? p.alert.textContent : s === 'playing' || s === 'paused' ? t.state[s] : '';
+        s === 'error' ? p.alert.textContent : (this.#playback?.announcement(language, s) ?? '');
     }
   }
 
   #emit(type: string, detail: unknown): void {
-    this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
+    this.dispatchEvent(
+      new CustomEvent(`article-voice:${type}`, { detail, bubbles: true, composed: true }),
+    );
   }
 }
 

@@ -32,19 +32,22 @@ export interface DetectArticleOutput {
 export const DEFAULT_MIN_WORDS = 120;
 
 export class DetectArticle {
-  constructor(
-    private readonly source: ArticleSource,
-    private readonly detector: ArticleDetector = new ArticleDetector(),
-  ) {}
+  readonly #source: ArticleSource;
+  readonly #detector: ArticleDetector;
+
+  constructor(source: ArticleSource, detector: ArticleDetector = new ArticleDetector()) {
+    this.#source = source;
+    this.#detector = detector;
+  }
 
   execute(input: DetectArticleInput = {}): DetectArticleOutput {
     const minWords = input.minWords ?? MinWords.of(DEFAULT_MIN_WORDS);
     const target = input.explicitId === undefined ? input.target : undefined;
-    const selected = target === undefined ? undefined : this.source.selectByCss?.(target);
+    const selected = target === undefined ? undefined : this.#source.selectByCss?.(target);
     const candidates =
-      target === undefined ? this.source.candidates(input.explicitId) : selected ? [selected] : [];
+      target === undefined ? this.#source.candidates(input.explicitId) : selected ? [selected] : [];
     const explicitId = selected?.id ?? input.explicitId;
-    const result = this.detector.detect({
+    const result = this.#detector.detect({
       candidates,
       minWords,
       ...(explicitId !== undefined ? { explicitId } : {}),
@@ -61,7 +64,7 @@ export class DetectArticle {
       });
     }
 
-    const extracted = this.source.extract(result.candidate.id);
+    const extracted = this.#source.extract(result.candidate.id);
     if (!extracted) {
       throw new ResourceNotFoundError('AV_ARTICLE_NOT_FOUND', 'No se pudo extraer el artículo', {
         recoverable: true,

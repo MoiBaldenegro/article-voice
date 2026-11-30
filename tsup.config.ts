@@ -8,6 +8,7 @@ export default defineConfig({
   platform: 'browser',
   target: 'es2022',
   splitting: true,
+  minifySyntax: true,
   sourcemap: true,
   clean: true,
   outDir: 'dist',
@@ -20,7 +21,7 @@ export default defineConfig({
         build.onResolve({ filter: /\/core-api\.js$/ }, ({ importer }) => {
           const path = importer.replaceAll('\\', '/');
           if (
-            /\/src\/(?:playback-adapters\.ts|ui\/Playback\.ts|infrastructure\/(?:audio|dom|engines)\/)/.test(
+            /\/src\/(?:playback-adapters\.ts|ui\/Playback\.ts|infrastructure\/(?:audio|engines)\/)/.test(
               path,
             )
           ) {

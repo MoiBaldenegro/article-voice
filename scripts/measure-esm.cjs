@@ -6,25 +6,29 @@ const { transformSync } = require('esbuild');
 const esmPath = 'dist/index.js';
 const budget = 15_000;
 
-function measureEsm(esm, metafile, path = esmPath) {
-  const entry = metafile.outputs[path];
-  if (!entry) {
-    throw new Error(`Falta la salida ${path} en el metarchivo del build.`);
-  }
-
+function minGzipSize(esm, path) {
   const { code } = transformSync(esm.toString('utf8'), {
     minify: true,
     format: 'esm',
     target: 'es2022',
     sourcefile: path,
   });
+  return gzipSync(code).length;
+}
+
+function measureEsm(esm, metafile, path = esmPath) {
+  const entry = metafile.outputs[path];
+  if (!entry) {
+    throw new Error(`Falta la salida ${path} en el metarchivo del build.`);
+  }
+
   const inputs = Object.entries(entry.inputs)
     .map(([path, { bytesInOutput }]) => ({ path, bytes: bytesInOutput }))
     .sort((a, b) => b.bytes - a.bytes);
 
   return {
     gzip: gzipSync(esm).length,
-    minGzip: gzipSync(code).length,
+    minGzip: minGzipSize(esm, path),
     raw: esm.length,
     unattributed: esm.length - inputs.reduce((total, input) => total + input.bytes, 0),
     inputs,
@@ -88,4 +92,4 @@ if (require.main === module) {
   if (initialMinGzip > budget) process.exitCode = 1;
 }
 
-module.exports = { measureDistribution, measureEsm };
+module.exports = { measureDistribution, measureEsm, minGzipSize, budget };

@@ -2,7 +2,7 @@ import { en } from './en.js';
 import { es } from './es.js';
 import type { Messages } from './messages.js';
 
-export type { Messages, UiState } from './messages.js';
+export type { Messages } from './messages.js';
 export type UiLanguage = 'es' | 'en';
 
 const dictionaries: Record<UiLanguage, Messages> = { es, en };

@@ -36,10 +36,10 @@ export class Narration {
   readonly voice: VoiceId;
   readonly engine: EngineKind;
   readonly isFallback: boolean;
-  private _rate: PlaybackRate;
-  private _state: NarrationState = 'idle';
-  private _cursor = 0;
-  private _errorCode: string | undefined;
+  #_rate: PlaybackRate;
+  #_state: NarrationState = 'idle';
+  #_cursor = 0;
+  #_errorCode: string | undefined;
 
   constructor(init: NarrationInit) {
     if (init.segments.length === 0) {
@@ -52,106 +52,106 @@ export class Narration {
     this.id = init.id;
     this.segments = init.segments;
     this.voice = init.voice;
-    this._rate = init.rate ?? PlaybackRate.DEFAULT;
+    this.#_rate = init.rate ?? PlaybackRate.DEFAULT;
     this.engine = init.engine ?? EngineKind.DEFAULT;
     this.isFallback = init.isFallback ?? false;
   }
 
   get state(): NarrationState {
-    return this._state;
+    return this.#_state;
   }
   get cursor(): number {
-    return this._cursor;
+    return this.#_cursor;
   }
   get rate(): PlaybackRate {
-    return this._rate;
+    return this.#_rate;
   }
   get errorCode(): string | undefined {
-    return this._errorCode;
+    return this.#_errorCode;
   }
 
   setRate(rate: PlaybackRate): void {
-    this._rate = rate;
+    this.#_rate = rate;
   }
 
   /** idle|stopped → preparing; error → preparing (reintento desde el cursor). */
   play(): void {
-    const from = this._state;
-    this.move('play');
-    if (from === 'stopped') this._cursor = 0;
-    this._errorCode = undefined;
+    const from = this.#_state;
+    this.#move('play');
+    if (from === 'stopped') this.#_cursor = 0;
+    this.#_errorCode = undefined;
   }
 
   /** El motor está listo: preparing → playing. */
   prepared(): void {
-    this.move('prepared');
+    this.#move('prepared');
   }
 
   /** Descarga cancelada o rechazada: preparing → idle. */
   cancelPreparation(): void {
-    this.move('cancelPreparation');
+    this.#move('cancelPreparation');
   }
 
   pause(): void {
-    this.move('pause');
+    this.#move('pause');
   }
 
   resume(): void {
-    this.move('resume');
+    this.#move('resume');
   }
 
   stop(): void {
-    this.move('stop');
+    this.#move('stop');
   }
 
   /** Mueve el cursor a `index` sin cambiar de estado (solo reproduciendo o en pausa). */
   seek(index: number): void {
-    if (this._state !== 'playing' && this._state !== 'paused') {
-      throw this.invalid('seek');
+    if (this.#_state !== 'playing' && this.#_state !== 'paused') {
+      throw this.#invalid('seek');
     }
     if (!Number.isInteger(index) || index < 0 || index >= this.segments.length) {
       throw new DomainValidationError('AV_INVALID_OPTION', 'Segment index out of range', {
         details: { name: 'index', reason: 'fuera de rango', value: index },
       });
     }
-    this._cursor = index;
+    this.#_cursor = index;
   }
 
   /** Terminó el segmento actual: avanza el cursor; tras el último pasa a stopped. */
   segmentEnded(): void {
-    if (this._state !== 'playing') throw this.invalid('segmentEnded');
-    if (this._cursor + 1 >= this.segments.length) {
-      this._state = 'stopped';
+    if (this.#_state !== 'playing') throw this.#invalid('segmentEnded');
+    if (this.#_cursor + 1 >= this.segments.length) {
+      this.#_state = 'stopped';
       return;
     }
-    this._cursor += 1;
+    this.#_cursor += 1;
   }
 
   /** Fallo (síntesis, descarga, inicio): preparing|playing|paused → error; conserva el cursor. */
   fail(code: string): void {
-    this.move('fail');
-    this._errorCode = code;
+    this.#move('fail');
+    this.#_errorCode = code;
   }
 
   /** Índices por sintetizar: desde el cursor, como máximo `lookahead` por delante (RN-07). */
   pendingSynthesis(lookahead = 2): number[] {
-    const last = Math.min(this._cursor + lookahead, this.segments.length - 1);
+    const last = Math.min(this.#_cursor + lookahead, this.segments.length - 1);
     const out: number[] = [];
-    for (let i = this._cursor; i <= last; i++) out.push(i);
+    for (let i = this.#_cursor; i <= last; i++) out.push(i);
     return out;
   }
 
-  private move(action: NarrationAction): void {
-    const next = TRANSITIONS[this._state][action];
-    if (next === undefined) throw this.invalid(action);
-    this._state = next;
+  #move(action: NarrationAction): void {
+    const next = TRANSITIONS[this.#_state][action];
+    if (next === undefined) throw this.#invalid(action);
+    this.#_state = next;
   }
 
-  private invalid(action: string): InvalidStateTransitionError {
+  #invalid(action: string): InvalidStateTransitionError {
     return new InvalidStateTransitionError(
       'AV_INVALID_NARRATION_TRANSITION',
-      `Cannot ${action} while the narration is ${this._state}`,
-      { details: { from: this._state, action } },
+      `Cannot ${action} while the narration is ${this.#_state}`,
+      { details: { from: this.#_state, action } },
     );
   }
 }

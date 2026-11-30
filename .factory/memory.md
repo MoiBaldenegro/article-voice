@@ -125,3 +125,5 @@ Agrega entradas cortas y fechadas; no borres las de otros salvo que ya no sean c
 - 2026-11-30 · #81. `pnpm size:esm` en una copia bajo `temp/node_modules/` con `subst` reprodujo las cifras de #80. Quedó propuesto el seguimiento específico de RNF-PERF-12 hasta `ready`. Siguen pendientes el idioma, ambas correcciones de velocidad y la medición con MOSS real, registrados en #70.
 
 - 2026-11-30 · #82. Jest usa `modulePathIgnorePatterns` para excluir `<rootDir>/temp/` del rastreo de Haste y del descubrimiento de suites. Las copias persistentes de trabajo pueden quedarse bajo `temp/` sin el desvío a `temp/node_modules/` que se usó en #81.
+
+- 2026-11-30 · #83. La detección DOM se empaqueta en `dist/index.js` y el resaltado y la presentación de reproducción se cargan con Play. `pnpm test:package` registra las rutas únicas hasta `article-voice:ready` en `esm-hasta-ready.json`. La prueba llama a `minGzipSize` de `scripts/measure-esm.cjs`, que también usa `pnpm size:esm`. Ambos controles dan 14 990 B min+gzip.

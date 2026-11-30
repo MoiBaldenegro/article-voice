@@ -23,21 +23,37 @@ import {
 import type {
   ActiveEngine,
   ArticleVoiceElement,
+  ArticleVoiceProgress,
   ArticleVoiceState,
   EngineRequest,
   MediaSessionLike,
 } from './ArticleVoiceElement.js';
 
-const FALLBACK_EVENT = 'article-voice:fallback';
+import type { PlaybackAdapters } from './browser-adapters.js';
+
+const playbackErrors: Record<string, Record<string, string>> = {
+  es: {
+    AV_ARTICLE_NOT_FOUND: 'No se encontró un artículo que leer',
+    AV_ENGINE_UNAVAILABLE: 'No hay ninguna voz disponible en este dispositivo',
+    AV_AUDIO_BLOCKED: 'El navegador bloqueó el audio; pulsa de nuevo',
+    AV_SYNTHESIS_FAILED: 'La síntesis de voz falló',
+    AV_ENGINE_INIT_FAILED: 'No se pudo iniciar la voz',
+  },
+  en: {
+    AV_ARTICLE_NOT_FOUND: 'No article to read was found',
+    AV_ENGINE_UNAVAILABLE: 'No voice is available on this device',
+    AV_AUDIO_BLOCKED: 'The browser blocked audio; press again',
+    AV_SYNTHESIS_FAILED: 'Speech synthesis failed',
+    AV_ENGINE_INIT_FAILED: 'The voice could not be started',
+  },
+};
 
 interface PlaybackUi {
-  active(): ActiveEngine | null;
-  state(): ArticleVoiceState;
   rate(): PlaybackRate;
-  wantedVoice(): string | null;
-  fallback(active: ActiveEngine, voices: readonly string[]): void;
+  preferredVoice(): string | undefined;
+  voiceControls(): { voiceSelect: HTMLSelectElement; voiceLabel: HTMLLabelElement } | null;
+  fallback(active: ActiveEngine): void;
   setState(state: ArticleVoiceState): void;
-  syncVoices(voices: readonly string[]): void;
   emit(type: string, detail: unknown): void;
   reportError(error: unknown): void;
   error(code: string | undefined): void;
@@ -45,14 +61,25 @@ interface PlaybackUi {
 
 const MEDIA_ACTIONS = ['play', 'pause', 'stop', 'previoustrack', 'nexttrack'] as const;
 
+export function createPlayback(
+  element: ArticleVoiceElement,
+  defaults: PlaybackAdapters | undefined,
+  ui: PlaybackUi,
+): Playback {
+  element.createEngine ??= defaults?.createEngine;
+  element.createAudioOutput ??= defaults?.createAudioOutput;
+  element.highlighter ??= defaults?.createHighlighter();
+  return new Playback(element, ui);
+}
+
 export class Playback {
   static readonly #playingByDocument = new WeakMap<Document, Playback>();
   static readonly #mediaOwners = new WeakMap<MediaSessionLike, Playback>();
 
   readonly #registry = new NarrationRegistry();
-  narration: Narration | null = null;
-  engine: SpeechEngine | null = null;
-  audio: AudioOutput | null = null;
+  private narration: Narration | null = null;
+  private engine: SpeechEngine | null = null;
+  private audio: AudioOutput | null = null;
   #session: NarrationSession | null = null;
   #narratedArticle: Article | null = null;
   #lastCursor = -1;
@@ -64,6 +91,65 @@ export class Playback {
     private readonly ui: PlaybackUi,
   ) {}
 
+  progress(durationMs: number): ArticleVoiceProgress {
+    const segment = this.narration?.cursor ?? 0;
+    const segments = this.narration?.segments.length ?? 0;
+    const remainingMs =
+      segments === 0 ? durationMs : Math.round((durationMs * (segments - segment)) / segments);
+    return { segment, segments, remainingMs };
+  }
+
+  renderProgress(element: HTMLElement, language: string): void {
+    const narration = this.narration;
+    if (!narration) return;
+    const current = narration.cursor + 1;
+    const count = narration.segments.length;
+    element.textContent = `${current}/${count}`;
+    element.title =
+      language === 'es' ? `Fragmento ${current} de ${count}` : `Part ${current} of ${count}`;
+  }
+
+  announcement(language: string, state: ArticleVoiceState): string {
+    if (state === 'playing') return language === 'es' ? 'Reproduciendo' : 'Playing';
+    if (state === 'paused') return language === 'es' ? 'En pausa' : 'Paused';
+    return '';
+  }
+
+  errorMessage(language: string, code: string | undefined): string | undefined {
+    return playbackErrors[language]?.[code ?? ''];
+  }
+
+  voices(language: string): ReadonlyArray<{ id: string; name: string; languages: string[] }> {
+    try {
+      return (
+        this.engine?.voices().map(({ value }) => ({
+          id: value,
+          name: value,
+          languages: [language],
+        })) ?? []
+      );
+    } catch {
+      return [];
+    }
+  }
+
+  setRate(rate: PlaybackRate): void {
+    if (!this.narration) return;
+    this.narration.setRate(rate);
+    this.audio?.setRate(rate.value);
+  }
+
+  #syncVoices(available: readonly VoiceId[]): void {
+    const parts = this.ui.voiceControls();
+    if (!parts) return;
+    const ids = available.map((voice) => voice.value);
+    const select = parts.voiceSelect;
+    select.replaceChildren(...ids.map((id) => new Option(id, id)));
+    const chosen = this.ui.preferredVoice() ?? this.element.voice;
+    if (chosen && ids.includes(chosen)) select.value = chosen;
+    parts.voiceLabel.hidden = ids.length < 2;
+  }
+
   disconnect(): void {
     if (this.#registry.active?.isFinished === false) this.#safe(() => this.stop());
     this.#highlighted = -1;
@@ -74,7 +160,7 @@ export class Playback {
   resume(): boolean {
     const session = this.#session;
     if (!session || session.isFinished) return false;
-    if (this.ui.state() === 'paused') {
+    if (this.element.state === 'paused') {
       this.#claimPlayback();
       if (!session.isFinished) this.#safeThrow(() => new ResumeNarration(this.#registry).execute());
     }
@@ -82,15 +168,15 @@ export class Playback {
   }
 
   pause(): void {
-    if (this.ui.state() === 'playing')
+    if (this.element.state === 'playing')
       this.#safe(() => new PauseNarration(this.#registry).execute());
   }
 
   stop(): void {
     if (
-      this.ui.state() === 'playing' ||
-      this.ui.state() === 'paused' ||
-      this.ui.state() === 'preparing'
+      this.element.state === 'playing' ||
+      this.element.state === 'paused' ||
+      this.element.state === 'preparing'
     ) {
       this.#userStopped = true;
       this.#safe(() => new StopNarration(this.#registry).execute());
@@ -103,7 +189,7 @@ export class Playback {
   }
 
   #isActive(): boolean {
-    return this.ui.state() === 'playing' || this.ui.state() === 'paused';
+    return this.element.state === 'playing' || this.element.state === 'paused';
   }
 
   #seek(index: number): void {
@@ -129,8 +215,12 @@ export class Playback {
     }
   }
 
-  async start(article: Article): Promise<void> {
-    const active = this.ui.active();
+  async start(article: Article | null): Promise<void> {
+    if (!article)
+      throw new ResourceNotFoundError('AV_ARTICLE_NOT_FOUND', 'No hay artículo que leer', {
+        recoverable: true,
+      });
+    const active = this.element.activeEngine;
     if (!active)
       throw new ResourceNotFoundError('AV_ENGINE_UNAVAILABLE', 'Ningún motor disponible');
     const el = this.element;
@@ -169,7 +259,7 @@ export class Playback {
     this.engine = engine;
     await engine.prepare();
     const available = engine.voices();
-    this.ui.syncVoices(available.map((v) => v.value));
+    this.#syncVoices(available);
     const narration = retry
       ? previous
       : new Narration({
@@ -196,7 +286,7 @@ export class Playback {
   }
 
   #chooseNarrationVoice(available: readonly VoiceId[]): VoiceId {
-    const wanted = this.ui.wantedVoice();
+    const wanted = this.ui.preferredVoice() ?? this.element.voice;
     return available.find((v) => v.value === wanted) ?? available[0] ?? VoiceId.of('default');
   }
 
@@ -205,7 +295,7 @@ export class Playback {
     createEngine: NonNullable<ArticleVoiceElement['createEngine']>,
     request: EngineRequest,
   ): SpeechEngine {
-    const active = this.ui.active();
+    const active = this.element.activeEngine;
     let engine = primary;
     let serverDeliveredAudio = false;
     let localVoice: VoiceId | undefined;
@@ -214,17 +304,15 @@ export class Playback {
       const local = createEngine({ ...request, kind: 'web-speech' });
       try {
         await local.prepare(signal);
-        if (signal?.aborted || this.ui.active() !== active) return false;
+        if (signal?.aborted || this.element.activeEngine !== active) return false;
         const voices = local.voices();
         localVoice = this.#chooseNarrationVoice(voices);
         primary.dispose();
         engine = local;
         if (paused) local.pause?.();
-        this.ui.fallback(
-          { kind: 'web-speech', fallback: true },
-          voices.map((v) => v.value),
-        );
-        this.ui.emit(FALLBACK_EVENT, {
+        this.#syncVoices(voices);
+        this.ui.fallback({ kind: 'web-speech', fallback: true });
+        this.ui.emit('fallback', {
           from: 'moss-server',
           to: 'web-speech',
           reason: 'server-synthesis-failed',
@@ -307,18 +395,18 @@ export class Playback {
     }
     if (n.cursor !== this.#lastCursor && (state === 'playing' || state === 'paused')) {
       this.#lastCursor = n.cursor;
-      this.ui.emit('article-voice:segment', { index: n.cursor, segments: n.segments.length });
+      this.ui.emit('segment', { index: n.cursor, segments: n.segments.length });
     }
     if (n.state === 'error') {
       this.ui.error(n.errorCode);
-      this.ui.emit('article-voice:error', {
+      this.ui.emit('error', {
         code: n.errorCode ?? 'AV_UNKNOWN',
         message: 'La narración falló',
       });
     }
     this.syncHighlight(state);
     this.ui.setState(state);
-    if (state === 'ended') this.ui.emit('article-voice:ended', {});
+    if (state === 'ended') this.ui.emit('ended', {});
   }
 
   #claimPlayback(): void {

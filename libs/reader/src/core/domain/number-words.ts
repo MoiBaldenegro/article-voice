@@ -12,91 +12,35 @@ export interface EsOptions {
   readonly apo?: boolean;
 }
 
-const ES_SMALL = [
-  'cero',
-  'uno',
-  'dos',
-  'tres',
-  'cuatro',
-  'cinco',
-  'seis',
-  'siete',
-  'ocho',
-  'nueve',
-  'diez',
-  'once',
-  'doce',
-  'trece',
-  'catorce',
-  'quince',
-  'dieciséis',
-  'diecisiete',
-  'dieciocho',
-  'diecinueve',
-  'veinte',
-  'veintiuno',
-  'veintidós',
-  'veintitrés',
-  'veinticuatro',
-  'veinticinco',
-  'veintiséis',
-  'veintisiete',
-  'veintiocho',
-  'veintinueve',
-];
-const ES_TENS = [
-  '',
-  '',
-  '',
-  'treinta',
-  'cuarenta',
-  'cincuenta',
-  'sesenta',
-  'setenta',
-  'ochenta',
-  'noventa',
-];
-const ES_HUNDREDS = [
-  '',
-  'ciento',
-  'doscientos',
-  'trescientos',
-  'cuatrocientos',
-  'quinientos',
-  'seiscientos',
-  'setecientos',
-  'ochocientos',
-  'novecientos',
-];
+const ES_SMALL =
+  'cero uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince dieciséis diecisiete dieciocho diecinueve veinte veintiuno veintidós veintitrés veinticuatro veinticinco veintiséis veintisiete veintiocho veintinueve'.split(
+    ' ',
+  );
+const ES_TENS = '   treinta cuarenta cincuenta sesenta setenta ochenta noventa'.split(' ');
+const ES_HUNDREDS =
+  ' ciento doscientos trescientos cuatrocientos quinientos seiscientos setecientos ochocientos novecientos'.split(
+    ' ',
+  );
 
 function esOne(word: string, o: EsOptions): string {
   // `word` termina en "uno": uno / veintiuno / "treinta y uno".
   if (o.fem) return word.replace(/uno$/, 'una');
-  if (o.apo) return word.replace(/uno$/, word === 'uno' ? 'un' : 'ún');
+  if (o.apo) return word.replace(/uno$/, word === 'veintiuno' ? 'ún' : 'un');
   return word;
 }
 
 function es999(n: number, o: EsOptions): string {
   if (n === 100) return 'cien';
-  const parts: string[] = [];
   const h = Math.floor(n / 100);
   const r = n % 100;
-  if (h > 0) {
-    const w = ES_HUNDREDS[h] as string;
-    parts.push(o.fem ? w.replace(/ientos$/, 'ientas') : w);
-  }
-  if (r > 0) {
-    if (r < 30) {
-      const w = ES_SMALL[r] as string;
-      parts.push(r === 1 || r === 21 ? esOne(w, o) : w);
-    } else {
-      const t = Math.floor(r / 10);
-      const u = r % 10;
-      const tens = ES_TENS[t] as string;
-      parts.push(u === 0 ? tens : `${tens} y ${esOne(ES_SMALL[u] as string, o)}`);
-    }
-  }
-  return parts.join(' ');
+  const hundreds = ES_HUNDREDS[h] as string;
+  const head = o.fem ? hundreds.replace(/ientos$/, 'ientas') : hundreds;
+  if (r === 0) return head;
+  const unit = ES_SMALL[r % 10] as string;
+  const tens = ES_TENS[Math.floor(r / 10)] as string;
+  const tail =
+    r < 30 ? esOne(ES_SMALL[r] as string, o) : r % 10 === 0 ? tens : `${tens} y ${esOne(unit, o)}`;
+  return head ? `${head} ${tail}` : tail;
 }
 
 export function spanishCardinal(n: number, o: EsOptions = {}): string {
@@ -117,30 +61,13 @@ export function spanishCardinal(n: number, o: EsOptions = {}): string {
   return parts.join(' ');
 }
 
-const ES_ORD_UNITS = [
-  '',
-  'primero',
-  'segundo',
-  'tercero',
-  'cuarto',
-  'quinto',
-  'sexto',
-  'séptimo',
-  'octavo',
-  'noveno',
-];
-const ES_ORD_TENS = [
-  '',
-  'décimo',
-  'vigésimo',
-  'trigésimo',
-  'cuadragésimo',
-  'quincuagésimo',
-  'sexagésimo',
-  'septuagésimo',
-  'octogésimo',
-  'nonagésimo',
-];
+const ES_ORD_UNITS = ' primero segundo tercero cuarto quinto sexto séptimo octavo noveno'.split(
+  ' ',
+);
+const ES_ORD_TENS =
+  ' décimo vigésimo trigésimo cuadragésimo quincuagésimo sexagésimo septuagésimo octogésimo nonagésimo'.split(
+    ' ',
+  );
 
 /** Ordinal 1–99 en español; `null` si queda fuera (el llamador usa el cardinal). */
 export function spanishOrdinal(n: number, fem: boolean): string | null {
@@ -151,59 +78,22 @@ export function spanishOrdinal(n: number, fem: boolean): string | null {
   return fem ? w.replace(/o\b/g, 'a') : w;
 }
 
-const EN_SMALL = [
-  'zero',
-  'one',
-  'two',
-  'three',
-  'four',
-  'five',
-  'six',
-  'seven',
-  'eight',
-  'nine',
-  'ten',
-  'eleven',
-  'twelve',
-  'thirteen',
-  'fourteen',
-  'fifteen',
-  'sixteen',
-  'seventeen',
-  'eighteen',
-  'nineteen',
-];
-const EN_TENS = [
-  '',
-  '',
-  'twenty',
-  'thirty',
-  'forty',
-  'fifty',
-  'sixty',
-  'seventy',
-  'eighty',
-  'ninety',
-];
+const EN_SMALL =
+  'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(
+    ' ',
+  );
+const EN_TENS = '  twenty thirty forty fifty sixty seventy eighty ninety'.split(' ');
 const EN_SCALES = ['', 'thousand', 'million', 'billion'];
 
 function en999(n: number): string {
-  const parts: string[] = [];
   const h = Math.floor(n / 100);
   const r = n % 100;
-  if (h > 0) parts.push(`${EN_SMALL[h]} hundred`);
-  if (r > 0) {
-    if (r < 20) parts.push(EN_SMALL[r] as string);
-    else {
-      const u = r % 10;
-      parts.push(
-        u === 0
-          ? (EN_TENS[Math.floor(r / 10)] as string)
-          : `${EN_TENS[Math.floor(r / 10)]}-${EN_SMALL[u]}`,
-      );
-    }
-  }
-  return parts.join(' ');
+  const head = h ? `${EN_SMALL[h]} hundred` : '';
+  if (r === 0) return head;
+  const u = r % 10;
+  const tens = EN_TENS[Math.floor(r / 10)] as string;
+  const tail = r < 20 ? EN_SMALL[r] : u ? `${tens}-${EN_SMALL[u]}` : tens;
+  return head ? `${head} ${tail}` : (tail as string);
 }
 
 export function englishCardinal(n: number): string {

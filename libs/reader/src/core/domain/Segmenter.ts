@@ -102,14 +102,18 @@ function wordRanges(text: string, base: Range): Range[] {
 }
 
 export class Segmenter {
-  constructor(private readonly normalizer: TextNormalizer = new TextNormalizer()) {}
+  readonly #normalizer: TextNormalizer;
+
+  constructor(normalizer: TextNormalizer = new TextNormalizer()) {
+    this.#normalizer = normalizer;
+  }
 
   segment(blocks: readonly SegmenterBlock[], lang: LanguageCode): Segment[] {
     const segments: Segment[] = [];
     for (const block of blocks) {
       const whole = trimRange(block.text, 0, block.text.length);
       if (!whole) continue;
-      for (const piece of this.cut(block.text, whole, lang, 0)) {
+      for (const piece of this.#cut(block.text, whole, lang, 0)) {
         segments.push({
           index: segments.length,
           text: piece.text,
@@ -120,33 +124,33 @@ export class Segmenter {
     return segments;
   }
 
-  private norm(text: string, range: Range, lang: LanguageCode): string {
-    return this.normalizer.normalize(text.slice(range.start, range.end), lang);
+  #norm(text: string, range: Range, lang: LanguageCode): string {
+    return this.#normalizer.normalize(text.slice(range.start, range.end), lang);
   }
 
   /** Divide `range` en piezas de ≤ MAX_SEGMENT_CHARS, bajando de nivel solo si hace falta. */
-  private cut(text: string, range: Range, lang: LanguageCode, level: number): Piece[] {
-    const normalized = this.norm(text, range, lang);
+  #cut(text: string, range: Range, lang: LanguageCode, level: number): Piece[] {
+    const normalized = this.#norm(text, range, lang);
     if (normalized === '') return [];
     if (normalized.length <= MAX_SEGMENT_CHARS) return [{ ...range, text: normalized }];
-    if (level >= 3) return this.hardCut(text, range, lang);
+    if (level >= 3) return this.#hardCut(text, range, lang);
 
     const splitter = [sentenceRanges, clauseRanges, wordRanges][level] as typeof sentenceRanges;
     const subs = splitter(text, range);
-    if (subs.length <= 1) return this.cut(text, range, lang, level + 1);
+    if (subs.length <= 1) return this.#cut(text, range, lang, level + 1);
 
-    const pieces = subs.flatMap((sub) => this.cut(text, sub, lang, level + 1));
-    return this.merge(text, pieces, lang);
+    const pieces = subs.flatMap((sub) => this.#cut(text, sub, lang, level + 1));
+    return this.#merge(text, pieces, lang);
   }
 
   /** Une piezas contiguas mientras el texto normalizado resultante quepa. */
-  private merge(text: string, pieces: readonly Piece[], lang: LanguageCode): Piece[] {
+  #merge(text: string, pieces: readonly Piece[], lang: LanguageCode): Piece[] {
     const out: Piece[] = [];
     for (const piece of pieces) {
       const last = out[out.length - 1];
       if (last) {
         const range = { start: last.start, end: piece.end };
-        const joined = this.norm(text, range, lang);
+        const joined = this.#norm(text, range, lang);
         if (joined.length <= MAX_SEGMENT_CHARS) {
           out[out.length - 1] = { ...range, text: joined };
           continue;
@@ -158,11 +162,11 @@ export class Segmenter {
   }
 
   /** Palabra única más larga que el límite: único caso donde se corta dentro de ella. */
-  private hardCut(text: string, range: Range, lang: LanguageCode): Piece[] {
+  #hardCut(text: string, range: Range, lang: LanguageCode): Piece[] {
     const out: Piece[] = [];
     for (let s = range.start; s < range.end; s += MAX_SEGMENT_CHARS) {
       const r = { start: s, end: Math.min(s + MAX_SEGMENT_CHARS, range.end) };
-      const t = this.norm(text, r, lang).slice(0, MAX_SEGMENT_CHARS).trim();
+      const t = this.#norm(text, r, lang).slice(0, MAX_SEGMENT_CHARS).trim();
       if (t) out.push({ ...r, text: t });
     }
     return out;
