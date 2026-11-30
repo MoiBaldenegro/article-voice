@@ -33,8 +33,7 @@
     "test:package": "pnpm build && playwright test -c test/package/playwright.config.ts",
     "package:lint": "pnpm build && publint && attw --pack . --profile esm-only",
     "size": "pnpm build && size-limit",
-    "changeset": "changeset",
-    "release": "node scripts/release.mjs"
+    "changeset": "changeset"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",

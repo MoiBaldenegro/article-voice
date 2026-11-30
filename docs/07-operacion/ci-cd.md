@@ -10,10 +10,10 @@ flowchart LR
   CI -->|verde + revisión| M[main]
   M --> R[release.yml]
   R -->|hay changesets| VPR[PR "Version Packages"]
-  VPR -->|se fusiona| R2[release.yml]
-  R2 --> PUB[npm publish --provenance<br/>Trusted Publishing]
-  PUB --> GHR[GitHub Release + tag]
-  PUB --> SMOKE[Humo: instalar desde npm]
+  VPR -->|se fusiona| M
+  R --> PACK[Tarball verificado]
+  PACK --> PUB[Publicación manual en npm]
+  PUB --> LANDING[PR de actualización de la landing]
 ```
 
 ## `ci.yml` (cada PR y cada push a `main`)
@@ -36,18 +36,29 @@ flowchart LR
 
 - `changesets/action`: si hay changesets, abre o actualiza el PR **Version Packages**
   (sube versiones y escribe el CHANGELOG).
-- Al fusionar ese PR: build, `npm publish --provenance --access public` con **OIDC** (permisos
-  `id-token: write`, sin token), tag `vX.Y.Z` y GitHub Release con las notas.
-- Para una versión ya preparada, como la 0.2.0, integrar la PR en `main` activa el mismo paso de
-  publicación. Release habilita su propio comando de publicación en el workflow.
-- Prueba de humo: en un job limpio, `npm install <paquete>@X.Y.Z` y ejecutar el ejemplo del README.
-- Pages se ejecuta tras un Release exitoso y espera a que jsDelivr sirva el módulo fijado en el snippet.
+- En cada push, Release ejecuta `verify` y `api:check`, empaqueta el build con `pnpm pack` y
+  comprueba en un directorio limpio que npm pueda instalar el tarball y que Node pueda importarlo.
+- El tarball validado queda en el artefacto `npm-package-<intento>` de la ejecución.
+- Pages se ejecuta tras un Release exitoso y exige que jsDelivr sirva el módulo fijado en el snippet.
+
+## Publicación manual desde el PR de versión
+
+1. Tras fusionar el PR de versión, descarga `article-voice.tgz` del Release exitoso del commit
+   integrado. Para una versión ya preparada, como la 0.2.0, usa el Release exitoso del commit aprobado.
+   Comprueba la versión con `tar -xOf article-voice.tgz package/package.json`.
+2. Con una cuenta autorizada en npm, publica ese tarball con
+   `npm publish ./article-voice.tgz --access public --tag latest --provenance=false`.
+3. En un directorio limpio, instala la versión exacta con `npm install article-voice@<versión>` y
+   ejecuta `node --input-type=module -e "await import('article-voice')"`. Crea el tag y el GitHub
+   Release para el commit del artefacto.
+4. Cuando el módulo esté disponible en jsDelivr, actualiza por PR la
+   [landing y sus referencias de instalación](../04-diseno/ui/landing/README.md#reglas).
 
 ## Endurecimiento del pipeline
 
 - Acciones de terceros fijadas por **SHA** completo, actualizadas por Dependabot.
 - `permissions` mínimos por job (por defecto `contents: read`).
-- El job de publicación corre solo en `main` y en el entorno protegido `npm-publish`.
+- El job de Nightly que puede publicar corre en el entorno protegido `npm-publish`.
 - Dependabot semanal para `devDependencies` y GitHub Actions.
 
 ## `nightly.yml` (cada noche y a demanda)
@@ -56,24 +67,13 @@ Corre `verify`, `api:check` y `size`. Si hay changesets pendientes, publica una 
 (`0.0.0-nightly-AAAAMMDD…`) con la etiqueta `next`, vía Trusted Publishing y provenance. Sin changesets
 pendientes no publica nada. Nightly requiere además la variable `NPM_PUBLISH_ENABLED=true`.
 
-## Cómo publicar `0.0.1-next.0` (primera prerelease)
-
-Configuración única (la hace una persona con acceso al paquete):
-
-1. En npmjs.com → paquete `article-voice` → Settings → **Trusted Publisher**: GitHub Actions,
-   repositorio `MoiBaldenegro/article-voice`, workflow `release.yml` (y `nightly.yml`), entorno `npm-publish`.
-   Si el paquete aún no existe, la primera publicación debe hacerse una vez a mano para crearlo.
-2. En GitHub → Settings → Environments: crear `npm-publish` (solo rama `main`).
-3. Settings → Actions → General: permitir que Actions cree PRs.
-
-Publicación:
+## Cómo preparar `0.0.1-next.0` con Changesets
 
 1. En una rama: `pnpm changeset pre enter next`, luego `pnpm changeset` (patch, nota para el
    usuario). Commit de `.changeset/` y PR.
 2. Al fusionar a `main`, `release.yml` abre el PR **Version Packages**, que sube la versión a
    `0.0.1-next.0` y escribe el CHANGELOG.
-3. Al fusionar ese PR, `release.yml` hace build y `changeset publish` con la etiqueta `next`
-   (provenance, sin token), crea el tag `v0.0.1-next.0` y corre la prueba de humo.
+3. Sigue el flujo manual con el tarball de esa versión y usa `--tag next`.
 4. Verificar: `npm view article-voice dist-tags` muestra `next: 0.0.1-next.0`.
 5. Para salir de prerelease: `pnpm changeset pre exit` en un PR.
 

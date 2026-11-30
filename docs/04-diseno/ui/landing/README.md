@@ -10,11 +10,11 @@ Página pública: <https://moibaldenegro.github.io/article-voice/>
 
 ## Objetivo
 
-Que un desarrollador entienda en un minuto qué hace el componente, lo escuche funcionar y copie las dos líneas para instalarlo. La voz MOSS la genera `moss-server`, `web-speech` ofrece el respaldo con voces locales y `moss-browser` es experimental (T-000, ADR-0018). La instalación enlaza la versión 0.2.0 en npm y en el CDN.
+Que un desarrollador entienda en un minuto qué hace el componente, lo escuche funcionar y copie las dos líneas para instalarlo. La voz MOSS la genera `moss-server`, `web-speech` ofrece el respaldo y `moss-browser` es experimental (T-000, ADR-0018). La instalación enlaza la versión publicada en npm y en el CDN.
 
 ## Secciones
 
-1. **Héroe y demo.** Accesos a la demo y a la instalación, insignias de npm, MIT y CI, y snippet del CDN fijado a `@0.2.0`. La demo usa seis archivos OGG/Opus pregenerados con MOSS-TTS-Nano. Los controles de estado también ilustran la descarga del prototipo experimental.
+1. **Héroe y demo.** Accesos a la demo y a la instalación, insignias de npm, MIT y CI, y snippet del CDN fijado a `@0.1.0`. La demo usa seis archivos OGG/Opus pregenerados con MOSS-TTS-Nano. Los controles de estado también ilustran la descarga del prototipo experimental.
 2. **Empieza en 1 minuto.** Instalar con npm o pnpm, importar y colocar la etiqueta, y conectar MOSS de forma opcional.
 3. **Qué trae la 0.2.0 y cómo funciona.** Voces de servidor, voces locales mejoradas y etapas de detección, preparación y lectura.
 4. **Motores.** Comparación de `moss-server`, Web Speech y el prototipo `moss-browser`. La tabla muestra sus filas como tarjetas a 780 px o menos y conserva sus encabezados para lectores de pantalla.
@@ -44,7 +44,7 @@ El workflow de Pages ejecuta la suite antes de desplegar y la repite contra la U
 ## Reglas
 
 - Las mediciones de «Estado» provienen de `docs/07-operacion/moss-server.md` y `docs/03-arquitectura/spikes/T-000-informe.md` (§9, T-035).
-- El snippet de instalación fija la versión completa (`article-voice@0.2.0/dist/index.js`). Actualiza el snippet y los enlaces a npm junto con la PR que activa Release.
+- Tras la publicación manual, verifica que jsDelivr sirva el módulo de la nueva versión y actualiza por PR el enlace a npm, el snippet de la landing y del README, la prueba de la landing y el aviso de publicación.
 - No prometer «sin servidores» ni que la voz corre en el navegador mientras ADR-0018 siga en la opción C. La demo reproduce audio pregenerado con MOSS; el aviso bajo el reproductor lo dice.
 - La landing no carga analítica ni cookies (coherente con la promesa de privacidad).
 - Ninguna voz de la demo imita a personas o personajes reales.

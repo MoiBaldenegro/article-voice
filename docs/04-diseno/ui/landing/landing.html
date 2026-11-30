@@ -1,8 +1,8 @@
 <title>article-voice · Que cualquier artículo se pueda escuchar</title>
 <meta name="theme-color" content="#070716">
-<meta name="description" content="Componente web que detecta el artículo de la página y lo lee en voz alta. Elige voces MOSS-TTS-Nano de tu servidor o voces locales del navegador con article-voice 0.2.0.">
+<meta name="description" content="Componente web que detecta el artículo de la página y lo lee en voz alta con la voz del sistema o desde tu servidor MOSS-TTS-Nano.">
 <meta property="og:title" content="article-voice · Que cualquier artículo se pueda escuchar">
-<meta property="og:description" content="article-voice 0.2.0 lee el artículo de tu página con voces de tu servidor MOSS o voces locales del navegador.">
+<meta property="og:description" content="article-voice lee el artículo de tu página con la voz del sistema o desde tu servidor MOSS.">
 <meta property="og:type" content="website">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -253,14 +253,14 @@ footer p { max-width: 65ch; }
           <a class="btn" href="#integrar">Instalar</a>
         </div>
         <div class="trust" role="group" aria-label="Publicación y mantenimiento">
-          <a href="https://www.npmjs.com/package/article-voice/v/0.2.0">npm 0.2.0</a>
+          <a href="https://www.npmjs.com/package/article-voice/v/0.1.0">npm 0.1.0</a>
           <a href="https://github.com/MoiBaldenegro/article-voice/blob/main/LICENSE">MIT</a>
           <a href="https://github.com/MoiBaldenegro/article-voice/actions/workflows/ci.yml"><img src="https://github.com/MoiBaldenegro/article-voice/actions/workflows/ci.yml/badge.svg?branch=main" width="68" height="20" alt="Estado de CI"></a>
         </div>
         <div class="snippet">
           <div class="snippet-head"><span class="label">Instalar en cualquier página</span><button class="copy" id="copy-snippet" type="button">Copiar</button></div>
 <pre id="snippet-code" tabindex="0" aria-label="Instalación por CDN"><span class="tag">&lt;script</span> <span class="attr">type</span>=<span class="str">"module"</span>
-  <span class="attr">src</span>=<span class="str">"https://cdn.jsdelivr.net/npm/article-voice@0.2.0/dist/index.js"</span><span class="tag">&gt;&lt;/script&gt;</span>
+  <span class="attr">src</span>=<span class="str">"https://cdn.jsdelivr.net/npm/article-voice@0.1.0/dist/index.js"</span><span class="tag">&gt;&lt;/script&gt;</span>
 
 <span class="tag">&lt;article-voice&gt;&lt;/article-voice&gt;</span></pre>
         </div>
@@ -352,6 +352,7 @@ pnpm add article-voice</code></pre>
     <div class="wrap">
       <div class="sec-head">
         <h2>Qué trae la 0.2.0</h2>
+        <p class="muted">La 0.2.0 está pendiente de publicación en npm. Puedes instalar la 0.1.0 hoy.</p>
       </div>
       <div class="features">
         <div class="feature"><h3>Varias voces en tu servidor</h3><p>El componente descubre las voces de <code>moss-server</code> en <code>GET /v1/audio/voices</code> y muestra el selector cuando hay dos o más.</p></div>

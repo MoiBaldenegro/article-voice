@@ -1,8 +1,8 @@
 name: Landing (GitHub Pages)
 
 on:
-  # Release se ejecuta en cada push a main. Esperar a su resultado evita que
-  # Pages compruebe el CDN mientras npm todavía está publicando la versión.
+  # Release valida el paquete en cada push a main. Pages comprueba además
+  # que el snippet apunta a un módulo que ya está disponible en el CDN.
   workflow_run:
     workflows: [Release]
     branches: [main]

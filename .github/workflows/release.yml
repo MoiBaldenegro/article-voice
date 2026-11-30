@@ -14,58 +14,36 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
-    environment: npm-publish
-    outputs:
-      published: ${{ steps.changesets.outputs.published }}
-      version: ${{ steps.version.outputs.version }}
     permissions:
-      contents: write # tags, GitHub Releases y rama de versión
+      contents: write # rama de versión
       pull-requests: write # PR "Version Packages"
-      id-token: write # Trusted Publishing (OIDC) y provenance
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
-      # Usar el registro por defecto evita generar un .npmrc con
-      # NODE_AUTH_TOKEN en el job que se autentica con OIDC.
       - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
-      # Trusted Publishing requiere npm >= 11.5.1
-      - run: npm install -g npm@^11.5.1
       - run: pnpm install --frozen-lockfile
       - run: pnpm verify
       - run: pnpm api:check
+      - name: Empaquetar para publicación manual
+        run: pnpm pack --out "$RUNNER_TEMP/article-voice.tgz"
+      - name: Instalar el tarball y cargar el paquete
+        run: |
+          mkdir "$RUNNER_TEMP/smoke"
+          cd "$RUNNER_TEMP/smoke"
+          npm init -y > /dev/null
+          npm install "$RUNNER_TEMP/article-voice.tgz"
+          node --input-type=module -e "await import('article-voice'); console.log('ok')"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: npm-package-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/article-voice.tgz
+          if-no-files-found: error
       - uses: changesets/action@v2
-        id: changesets
         with:
           version-script: pnpm changeset version
-          publish-script: pnpm release
           pr-title: 'chore: Version Packages'
           commit-message: 'chore: Version Packages'
           github-token: ${{ secrets.GITHUB_TOKEN }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NPM_CONFIG_PROVENANCE: 'true'
-          # El merge a main autoriza la publicación de la versión aprobada.
-          NPM_PUBLISH_ENABLED: 'true'
-      - id: version
-        if: steps.changesets.outputs.published == 'true'
-        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
-
-  smoke:
-    needs: release
-    if: needs.release.outputs.published == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-      - name: Instalar desde npm y cargar el paquete
-        env:
-          VERSION: ${{ needs.release.outputs.version }}
-        run: |
-          mkdir smoke && cd smoke
-          npm init -y > /dev/null
-          for i in 1 2 3 4 5; do npm install "article-voice@${VERSION}" && break || sleep 20; done
-          node --input-type=module -e "await import('article-voice'); console.log('ok')"

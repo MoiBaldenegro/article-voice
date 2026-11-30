@@ -16,8 +16,10 @@ rotas y de ataques a la cadena de suministro.
   los cambios incompatibles suben la versión menor.
 - **Changesets**: cada PR que cambie el comportamiento publicado incluye un archivo
   `.changeset/*.md` con el tipo de cambio y la nota para el CHANGELOG.
-- **Solo CI publica**: GitHub Actions publica con **npm Trusted Publishing (OIDC)** y
-  `--provenance`. No existe token de npm en ninguna máquina ni en secretos de larga duración.
+- **Versiones estables**: CI empaqueta y prueba el artefacto del PR integrado. Un mantenedor publica
+  ese mismo tarball siguiendo el [flujo manual](../../07-operacion/ci-cd.md#publicación-manual-desde-el-pr-de-versión).
+- **Nightly**: GitHub Actions puede publicar snapshots con **npm Trusted Publishing (OIDC)** y
+  `--provenance`.
 - Cuenta de npm con 2FA obligatoria; el paquete exige 2FA para cambios de configuración.
 - Etiquetas de distribución: `latest` (estable) y `next` (prereleases `x.y.z-next.N`).
 

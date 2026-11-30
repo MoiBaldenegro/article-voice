@@ -27,7 +27,8 @@ incidentes son versiones rotas, problemas de seguridad o una publicación compro
 
 ## RB-03 · Publicación comprometida o sospechosa
 
-**Señal:** una versión que no salió de `release.yml`, sin provenance, o cambios inesperados en el owner.
+**Señal:** una versión estable que no coincide con el artefacto aprobado de `release.yml`, o cambios
+inesperados en el owner.
 
 1. Deprecar de inmediato la versión sospechosa con un mensaje de advertencia.
 2. Revisar los owners del paquete en npm y el historial de la configuración de Trusted Publishing.
@@ -37,17 +38,15 @@ incidentes son versiones rotas, problemas de seguridad o una publicación compro
 
 ## RB-04 · Falla el pipeline de publicación
 
-1. Ver el log del job `release`. Si falló **antes** de `npm publish`, corregir el error y reintentar el job.
+1. Ver el log del job `release`. Corregir cualquier fallo de verificación, empaquetado o prueba de humo
+   y reintentar el job.
    Si `changesets/action` falla al crear el PR con `GitHub Actions is not permitted to create or approve pull requests`,
    un administrador debe activar **Allow GitHub Actions to create and approve pull requests** en
    **Settings → Actions → General → Workflow permissions** y guardar el cambio. El job `release` ya
    solicita `pull-requests: write`. Al reintentar, confirmar que **Release** termina en verde y que
    **Version Packages** apunta a `main`.
-   Si la publicación devuelve `E404` o `ENEEDAUTH` y el paquete ya existe, un mantenedor del paquete
-   debe revisar **Settings → Trusted Publisher** de `article-voice` en npm. La conexión de GitHub
-   Actions debe usar el propietario `MoiBaldenegro`, el repositorio `article-voice`, el archivo
-   `release.yml`, el entorno `npm-publish` y el permiso **Allow npm publish**. Tras comprobar esos
-   campos, volver a ejecutar Release y confirmar la prueba de humo.
-2. Si falló **después** (tag o release de GitHub), no volver a publicar: completar a mano el tag y el
-   release apuntando al commit publicado.
-3. Si npm rechaza por versión ya existente, la versión ya salió: verificar provenance y seguir con el paso 2.
+2. Si la [publicación manual](ci-cd.md#publicación-manual-desde-el-pr-de-versión) devuelve
+   `E404` o `ENEEDAUTH`, el mantenedor debe comprobar la cuenta activa, sus permisos de escritura en
+   `article-voice` y la configuración de autenticación y 2FA del paquete.
+3. Si la versión ya existe, compara `npm view article-voice@<versión> dist.integrity` con la integridad
+   del tarball aprobado. Si coincide, completa la prueba de humo y el tag y release de GitHub.
