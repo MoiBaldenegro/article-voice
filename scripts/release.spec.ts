@@ -12,6 +12,7 @@ it('valida el paquete y publica desde main mediante npm Trusted Publishing', () 
   expect(workflow).toContain('workflow_dispatch:');
   expect(workflow).toContain('npm install -g npm@^11.5.1');
   expect(workflow).not.toContain('vars.NPM_PUBLISH_ENABLED');
+  expect(workflow).not.toContain('registry-url:');
   expect(workflow).toContain('pnpm pack --out "$RUNNER_TEMP/article-voice.tgz"');
   expect(workflow).toContain('npm install "$RUNNER_TEMP/article-voice.tgz"');
   expect(workflow).toContain("await import('article-voice')");
