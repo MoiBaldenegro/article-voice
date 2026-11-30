@@ -24,6 +24,12 @@ Cuerpo del `POST` (JSON, `content-type: application/json`):
 Respuesta `200`: **PCM de 16 bits little-endian, mono, 48 kHz**, sin cabecera (`audio/pcm`), en
 streaming si puedes. Sin cookies, sin redirecciones: el motor las rechaza.
 
+El cliente espera hasta **10 segundos por POST** para recibir las cabeceras y la primera muestra
+PCM completa (2 bytes). Al recibirla, el plazo deja de aplicarse. Si vence, el cliente cancela el
+POST. Si la sesión todavía no recibió PCM y permite respaldo, el elemento activa Web Speech y
+emite `article-voice:fallback` con `reason: 'server-synthesis-failed'`. Con `fallback="none"`,
+emite `AV_SERVER_ERROR` y el usuario puede volver a pulsar Reproducir.
+
 **Voces.** El contrato OpenAI no tiene endpoint de voces, así que `article-voice` las descubre con
 `GET /v1/audio/voices`: tu servidor responde `{ "voices": [{ "id": "nathan", "name": "Nathan" }, …] }`
 y el componente las ofrece en su selector. Los `id` deben cumplir `[a-z0-9-]` (minúsculas, números y

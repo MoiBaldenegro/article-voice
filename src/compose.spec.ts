@@ -6,6 +6,7 @@ import type { AddressInfo } from 'node:net';
 import { InMemoryAudioOutput } from '../libs/reader/src/core/domain/outbound/testing/InMemoryAudioOutput.js';
 import { defineArticleVoice, type ArticleVoiceElement } from '../libs/reader/src/index.js';
 import type { ComposedArticleVoiceElement } from './compose.js';
+import { DEFAULT_FIRST_PCM_TIMEOUT_MS } from './infrastructure/engines/MossServerEngine.js';
 import type { SystemVoice, UtteranceLike } from './infrastructure/engines/WebSpeechEngine.js';
 import { createHttpServerProbe } from './infrastructure/net/HttpServerProbe.js';
 import { PREFERENCES_KEY } from './ui/preferences.js';
@@ -296,6 +297,136 @@ describe('composición de <article-voice>', () => {
     } finally {
       if (previousFetch) Object.defineProperty(globalThis, 'fetch', previousFetch);
       else Reflect.deleteProperty(globalThis, 'fetch');
+    }
+  });
+
+  it.each([
+    { stall: 'cabeceras', action: 'respaldo' },
+    { stall: 'PCM', action: 'respaldo' },
+    { stall: 'cabeceras', action: 'reintento' },
+    { stall: 'PCM', action: 'reintento' },
+    { stall: 'cabeceras', action: 'stop' },
+    { stall: 'PCM', action: 'stop' },
+  ])('maneja la espera de $stall con $action', async ({ stall, action }) => {
+    jest.useFakeTimers({ doNotFake: ['queueMicrotask'] });
+    const serverUrl = 'https://voice.example/';
+    const localVoice: SystemVoice = {
+      name: 'Sabina',
+      voiceURI: 'sabina',
+      lang: 'es-MX',
+      localService: true,
+      default: true,
+    };
+    const speak = jest.fn((utterance: UtteranceLike) => queueMicrotask(() => utterance.onend?.()));
+    Object.defineProperty(globalThis, 'speechSynthesis', {
+      value: { getVoices: () => [localVoice], speak, cancel: jest.fn() },
+      configurable: true,
+    });
+    Object.defineProperty(globalThis, 'SpeechSynthesisUtterance', {
+      value: class {
+        constructor(readonly text: string) {}
+      },
+      configurable: true,
+    });
+    const posts: AbortSignal[] = [];
+    const fetch = jest.fn(async (_url: string, init: RequestInit) => {
+      if (init.method === 'HEAD') return { status: 200 };
+      if (init.method === 'GET') return { ok: true, json: async () => ({ voices: ['server'] }) };
+      const signal = init.signal!;
+      posts.push(signal);
+      const waitForAbort = () =>
+        new Promise<never>((_resolve, reject) => {
+          signal.addEventListener('abort', () => reject(new DOMException('', 'AbortError')), {
+            once: true,
+          });
+        });
+      const chunks = [Uint8Array.of(0, 64)];
+      const read =
+        posts.length > 1
+          ? async () => ({ done: chunks.length === 0, value: chunks.shift() })
+          : waitForAbort;
+      if (posts.length === 1 && stall === 'cabeceras') return waitForAbort();
+      return {
+        ok: true,
+        status: 200,
+        body: { getReader: () => ({ read, cancel: async () => {} }) },
+      };
+    });
+    const previousFetch = Object.getOwnPropertyDescriptor(globalThis, 'fetch');
+    Object.defineProperty(globalThis, 'fetch', { value: fetch, configurable: true });
+    try {
+      const el = mountReader({
+        'server-url': serverUrl,
+        target: '.entry-content',
+        ...(action === 'reintento' ? { fallback: 'none' } : {}),
+      });
+      const audio = new InMemoryAudioOutput();
+      const enqueue = jest.spyOn(audio, 'enqueue');
+      el.createAudioOutput = () => audio;
+      const fallback = jest.fn();
+      const error = jest.fn();
+      el.addEventListener('article-voice:fallback', fallback);
+      el.addEventListener('article-voice:error', error);
+
+      await el.play();
+      expect(el.activeEngine).toEqual({ kind: 'moss-server', fallback: false });
+      expect(posts).toHaveLength(1);
+      await jest.advanceTimersByTimeAsync(DEFAULT_FIRST_PCM_TIMEOUT_MS - 1);
+      expect(posts[0]?.aborted).toBe(false);
+      expect(fallback).not.toHaveBeenCalled();
+      expect(error).not.toHaveBeenCalled();
+
+      if (action === 'stop') {
+        el.stop();
+        expect(posts[0]?.aborted).toBe(true);
+      }
+      await jest.advanceTimersByTimeAsync(1);
+      expect(posts[0]?.aborted).toBe(true);
+
+      if (action === 'respaldo') {
+        expect(fallback).toHaveBeenCalledTimes(1);
+        expect(fallback).toHaveBeenCalledWith(
+          expect.objectContaining({
+            detail: expect.objectContaining({ reason: 'server-synthesis-failed' }),
+          }),
+        );
+        expect(el.activeEngine).toEqual({ kind: 'web-speech', fallback: true });
+        expect(speak.mock.calls[0]?.[0]).toMatchObject({
+          text: 'Primera entrada',
+          voice: localVoice,
+        });
+        expect(error).not.toHaveBeenCalled();
+      } else {
+        expect(fallback).not.toHaveBeenCalled();
+        expect(speak).not.toHaveBeenCalled();
+        if (action === 'stop') {
+          expect(el.state).toBe('idle');
+          expect(error).not.toHaveBeenCalled();
+        } else {
+          expect(el.state).toBe('error');
+          expect(error).toHaveBeenCalledTimes(1);
+          expect(error).toHaveBeenCalledWith(
+            expect.objectContaining({
+              detail: expect.objectContaining({ code: 'AV_SERVER_ERROR' }),
+            }),
+          );
+          await el.play();
+          await jest.advanceTimersByTimeAsync(0);
+          expect(posts.length).toBeGreaterThan(1);
+          expect(el.state).toBe('playing');
+          expect(enqueue).toHaveBeenCalledWith(
+            0,
+            { samples: Float32Array.of(0.5), sampleRate: 48000 },
+            true,
+          );
+          expect(error).toHaveBeenCalledTimes(1);
+          expect(fallback).not.toHaveBeenCalled();
+        }
+      }
+    } finally {
+      if (previousFetch) Object.defineProperty(globalThis, 'fetch', previousFetch);
+      else Reflect.deleteProperty(globalThis, 'fetch');
+      jest.useRealTimers();
     }
   });
 

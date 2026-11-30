@@ -14,6 +14,7 @@ import {
 
 export const DEFAULT_MODEL = 'moss-tts-nano';
 export const DEFAULT_SAMPLE_RATE = 48000;
+export const DEFAULT_FIRST_PCM_TIMEOUT_MS = 10_000;
 
 export interface MossServerEngineOptions {
   readonly serverUrl: string;
@@ -24,6 +25,8 @@ export interface MossServerEngineOptions {
   readonly discoverVoices?: boolean;
   /** Espera máxima del descubrimiento de voces, en ms. */
   readonly voicesTimeoutMs?: number;
+  /** Espera máxima desde el POST hasta la primera muestra PCM completa, en ms. */
+  readonly firstPcmTimeoutMs?: number;
   readonly speed?: number;
   readonly sampleRate?: number;
   /** Para pruebas; por defecto el `fetch` global. */
@@ -51,6 +54,7 @@ export class MossServerEngine implements SpeechEngine {
   private readonly sampleRate: number;
   private readonly discoverVoices: boolean;
   private readonly voicesTimeoutMs: number;
+  private readonly firstPcmTimeoutMs: number;
   private readonly doFetch: typeof fetch;
   private ready = false;
   private readonly lifecycle = new AbortController();
@@ -66,6 +70,7 @@ export class MossServerEngine implements SpeechEngine {
     this.sampleRate = options.sampleRate ?? DEFAULT_SAMPLE_RATE;
     this.discoverVoices = options.discoverVoices ?? false;
     this.voicesTimeoutMs = options.voicesTimeoutMs ?? 1500;
+    this.firstPcmTimeoutMs = options.firstPcmTimeoutMs ?? DEFAULT_FIRST_PCM_TIMEOUT_MS;
     this.doFetch = options.fetch ?? ((...args) => globalThis.fetch(...args));
   }
 
@@ -90,12 +95,12 @@ export class MossServerEngine implements SpeechEngine {
     if (signal?.aborted) throw aborted();
 
     const ac = new AbortController();
-    const onAbort = (): void => ac.abort();
+    const onAbort = (): void => ac.abort(aborted());
     signal?.addEventListener('abort', onAbort, { once: true });
     this.lifecycle.signal.addEventListener('abort', onAbort, { once: true });
-    const check = (): void => {
-      if (ac.signal.aborted) throw aborted();
-    };
+    const timer = setTimeout(() => {
+      ac.abort(this.serverError('El servidor de voz no entregó audio a tiempo'));
+    }, this.firstPcmTimeoutMs);
 
     try {
       let response: Response;
@@ -115,10 +120,12 @@ export class MossServerEngine implements SpeechEngine {
           credentials: 'omit',
         });
       } catch (e) {
-        if (isAbort(e) || ac.signal.aborted) throw aborted();
+        ac.signal.throwIfAborted();
+        if (isAbort(e)) throw aborted();
         throw this.serverError('No se pudo contactar con el servidor de voz', undefined, e);
       }
 
+      ac.signal.throwIfAborted();
       if (!response.ok) {
         await response.body?.cancel().catch(() => undefined);
         throw this.serverError(`El servidor de voz respondió ${response.status}`, response.status);
@@ -131,19 +138,21 @@ export class MossServerEngine implements SpeechEngine {
       let pending: Uint8Array = new Uint8Array(0);
       try {
         for (;;) {
-          check();
+          ac.signal.throwIfAborted();
           let step: ReadableStreamReadResult<Uint8Array>;
           try {
             step = await reader.read();
           } catch (e) {
-            if (isAbort(e) || ac.signal.aborted) throw aborted();
+            ac.signal.throwIfAborted();
+            if (isAbort(e)) throw aborted();
             throw this.serverError('Se cortó la respuesta del servidor de voz', response.status, e);
           }
+          ac.signal.throwIfAborted();
           if (step.done) break;
-          check();
           pending = concat(pending, step.value);
           const usable = pending.length - (pending.length % 2);
           if (usable === 0) continue;
+          clearTimeout(timer);
           const samples = pcm16ToFloat32(pending.subarray(0, usable));
           pending = pending.slice(usable);
           yield { samples, sampleRate: this.sampleRate };
@@ -152,6 +161,7 @@ export class MossServerEngine implements SpeechEngine {
         await reader.cancel().catch(() => undefined);
       }
     } finally {
+      clearTimeout(timer);
       signal?.removeEventListener('abort', onAbort);
       this.lifecycle.signal.removeEventListener('abort', onAbort);
     }

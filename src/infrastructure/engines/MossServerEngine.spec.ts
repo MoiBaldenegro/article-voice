@@ -101,6 +101,55 @@ describe('MossServerEngine', () => {
     for (const c of chunks) expect(c.samples.length).toBeGreaterThan(0);
   });
 
+  it.each(['sin cabeceras', 'HTTP 200 sin PCM', 'HTTP 200 con una muestra incompleta'])(
+    'cancela el POST al vencer el plazo (%s)',
+    async (response) => {
+      let resolveClosed!: () => void;
+      const closed = new Promise<void>((resolve) => (resolveClosed = resolve));
+      handler = (_req, res) => {
+        res.once('close', resolveClosed);
+        if (response === 'sin cabeceras') return;
+        res.writeHead(200, { 'content-type': 'audio/pcm' });
+        res.flushHeaders();
+        if (response === 'HTTP 200 con una muestra incompleta') res.write(Buffer.from([0]));
+      };
+      const e = await ready({ firstPcmTimeoutMs: 500 });
+      await expect(collect(e.synthesize('x', voice))).rejects.toMatchObject({
+        code: 'AV_SERVER_ERROR',
+        message: 'El servidor de voz no entregó audio a tiempo',
+        recoverable: true,
+      });
+      expect(received).toEqual([expect.objectContaining({ method: 'POST' })]);
+      await closed;
+    },
+  );
+
+  it('sigue leyendo después del plazo si ya recibió PCM', async () => {
+    let response!: ServerResponse;
+    handler = (_req, res) => {
+      response = res;
+      res.writeHead(200, { 'content-type': 'audio/pcm' });
+      res.write(pcm(16384));
+    };
+    const e = await ready({ firstPcmTimeoutMs: 500 });
+    const stream = e.synthesize('x', voice)[Symbol.asyncIterator]();
+    try {
+      await expect(stream.next()).resolves.toMatchObject({
+        done: false,
+        value: { samples: Float32Array.of(0.5) },
+      });
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      response.end(pcm(-16384));
+      await expect(stream.next()).resolves.toMatchObject({
+        done: false,
+        value: { samples: Float32Array.of(-0.5) },
+      });
+      await expect(stream.next()).resolves.toMatchObject({ done: true });
+    } finally {
+      await stream.return?.();
+    }
+  });
+
   it.each([400, 404, 429, 500, 503])(
     'respuesta %i → AV_SERVER_ERROR con details.status',
     async (status) => {

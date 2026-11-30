@@ -9,7 +9,6 @@ El contexto recibido para #72 indica que el backlog de GitHub está vacío. La r
 
 | Prioridad | Trabajo | Criterio de salida |
 | --- | --- | --- |
-| p1 | Dar un plazo a la primera respuesta de síntesis de `moss-server` (#72). Un POST que no entrega cabeceras o PCM deja la sesión esperando y el respaldo no se activa. | Un servidor falso acepta el sondeo y demora las cabeceras o el primer PCM. Al vencer el plazo se cancela el POST, se activa el respaldo permitido con su evento o se emite `AV_SERVER_ERROR` con `fallback="none"`. |
 | p1 | Resolver el fallo de síntesis durante una pausa (#72). La sesión se cierra y la UI conserva `paused` sin error. | Si falla la síntesis mientras la sesión está en pausa, el elemento entra en `error`, conserva el cursor y emite el error una sola vez. Al pulsar play, la narración puede reintentarse. |
 | p1 | Pausar y reanudar la locución de `web-speech` (RF-08). El elemento cambia a `paused` sin llamar a la pausa nativa. | Una prueba con voz local verifica pausa, reanudación de la misma locución, stop y Media Session. Saltar estando en pausa espera hasta reanudar. |
 | p1 | Elegir el idioma por el artículo o su ancestro (RN-10). Con `html[lang=en]` y un artículo bajo `lang=es` se selecciona la voz inglesa. Sin idioma en `html`, se emite `AV_UNSUPPORTED_LANGUAGE`. | El idioma explícito del componente prevalece. El artículo o su ancestro más cercano tienen prioridad sobre `html`, en autodetección y con `for` o `target`. |
@@ -50,6 +49,8 @@ devuelva `ENEEDAUTH`. El estado de la versión en npm no confirma cómo se publi
   seguía pendiente tras 250 ms, y `MossServerEngine` carece de un plazo propio para el POST. Al
   rechazar una síntesis en curso después de pausar, el estado quedó en `paused` con `errorCode`
   vacío, la sesión terminada y el registro vacío.
+- #73 resolvió la espera del primer PCM con un plazo de 10 s por POST. Al vencer, el cliente cancela
+  la petición y reutiliza el respaldo de #65. El fallo de síntesis durante la pausa sigue en #74.
 - #49 comprobó síntesis con pesos reales y avance de segmentos. Queda medir primer audio
   reproducido y comprobar continuidad en una narración de diez minutos. Integrar el componente en
   cinco minutos sigue siendo una métrica de la visión.
