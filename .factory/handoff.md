@@ -1,5 +1,6 @@
 # Handoff
 
-- 2026-11-30 · #76 implementado. Al iniciar o reanudar un lector, el anterior del mismo documento queda en pausa con su segmento. Media Session sigue al lector que toma el turno. En Web Speech se pausa la locución nativa y, si otro lector usa la cola del navegador, se vuelve a hablar el segmento pausado cuando recupera el turno.
-- La regresión en Chromium con dos artículos y un servidor PCM simulado verifica el silencio y el traspaso en ambos sentidos. Otra prueba instrumenta la cola de Web Speech en Chromium. Pasaron las ocho pruebas E2E y las 401 de `pnpm verify`. API Extractor pasó con el bundle de Vite y las declaraciones de tsup porque esbuild devolvió «Acceso denegado» al resolver `tsup.config.ts` en el sandbox.
-- Siguiente paso. La fábrica puede integrar #76 después de ejecutar su suite y el build estándar. El backlog de #70 ya registra la selección de idioma y los ajustes de velocidad pendientes.
+- 2026-11-30 · #77. Revisé `main` (`648d18b`) contra la visión y actualicé `docs/architecture.md` y `docs/backlog.md`. #76 resolvió el traspaso entre lectores y la pausa nativa. Los pendientes de #70 y la actualización de la entrega 0.2.0 conservan sus referencias.
+- `productionReady: false`. Un stream de `moss-server` que deja de enviar datos después de la primera muestra queda pendiente hasta cancelar. También sigue pendiente verificar el tamaño del ESM con el build estándar frente al presupuesto de 15 kB min+gzip. Los dos trabajos están en `.factory/outbox/result.json`.
+- Pasaron 401 pruebas en `pnpm verify`, cinco del publicador, ocho E2E de Chromium y API Extractor. El build estándar falló con «Acceso denegado» al resolver `tsup.config.ts` en el sandbox. Usé Vite para el ESM y tsup para las declaraciones.
+- Siguiente paso. Implementar el plazo de inactividad tras la primera muestra PCM y verificarlo con un servidor HTTP falso que mantenga la conexión abierta.

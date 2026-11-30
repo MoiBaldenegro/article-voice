@@ -1,6 +1,6 @@
 # Arquitectura
 
-Estado del código en `main`, revisión del #75 (2026-11-30). El diseño de referencia está en el
+Estado del código en `main` (`648d18b`), revisión del #77 (2026-11-30). El diseño de referencia está en el
 [SAD](03-arquitectura/sad.md), los [ADRs](03-arquitectura/adr/README.md) y la
 [arquitectura interna](05-estandares/arquitectura-interna.md).
 
@@ -12,8 +12,9 @@ Estado del código en `main`, revisión del #75 (2026-11-30). El diseño de refe
   en pausa, la sesión libera el registro y conserva el error y el cursor para reintentar con Play.
 - **Elemento web.** `<article-voice>` registra sus controles en Shadow DOM. Expone atributos, métodos
   y eventos, presenta mensajes en es/en y conecta resaltado, preferencias de voz y velocidad
-  persistidas en `localStorage` y controles de Media Session. Cada elemento tiene su propio registro
-  de narración. La coordinación entre instancias está pendiente (RF-25, RN-09).
+  persistidas en `localStorage` y controles de Media Session. Cada elemento tiene su registro de
+  narración. El turno de reproducción se coordina por documento: al iniciar o reanudar un lector,
+  se pausa el anterior con su cursor y se transfieren los controles de Media Session (#76).
 - **Adaptadores de navegador.** `DomArticleSource` lee la página y permite elegir el artículo por ID
   (`for`) o selector CSS (`target`). `HighlightApiHighlighter` usa CSS
   Custom Highlight; `WebAudioOutput` reproduce PCM mediante AudioWorklet. El sondeo HTTP se ejecuta
@@ -24,9 +25,13 @@ Estado del código en `main`, revisión del #75 (2026-11-30). El diseño de refe
   a `POST /v1/audio/speech` y descubre IDs en `GET /v1/audio/voices`. Cada POST tiene 10 s para
   recibir la primera muestra PCM completa. Un vencimiento produce `AV_SERVER_ERROR`. Detener o
   saltar de segmento cancela la solicitud con `AV_ABORTED`. El descubrimiento tiene su propio plazo.
+  Tras la primera muestra PCM, el adaptador espera el resto de la respuesta sin un plazo de
+  inactividad propio (véase el [backlog](backlog.md)).
   Web Speech habla con voces locales de `speechSynthesis` y entrega un fragmento de silencio al
-  terminar la locución para avanzar el cursor. Los controles de pausa y velocidad de la salida PCM
-  requieren adaptación para la voz del sistema (véase el [backlog](backlog.md)).
+  terminar la locución para avanzar el cursor. La sesión pausa y reanuda la locución nativa.
+  Si otro lector toma la cola de síntesis del navegador, se cancela la locución anterior y se
+  vuelve a hablar ese segmento cuando recupera el turno. Los cambios de velocidad durante la
+  sesión siguen pendientes (véase el [backlog](backlog.md)).
   El runtime experimental de MOSS en navegador vive en `spikes/`. Cuando se solicita en el
   elemento distribuido, este informa el uso de Web Speech si puede activar el respaldo, o emite
   `AV_ENGINE_UNAVAILABLE` con `fallback="none"`.

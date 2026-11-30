@@ -109,3 +109,6 @@ Agrega entradas cortas y fechadas; no borres las de otros salvo que ya no sean c
 - 2026-11-30: #75 confirmó HTTP 200 para las URL exactas del tarball 0.2.0 y del módulo en jsDelivr. npm indica `latest=0.2.0`. Pages y el snippet del README aún apuntan a 0.1.0. La actualización corresponde a la entrega ya registrada.
 
 - 2026-11-30: #76. Cada lector conserva su registro y el turno de reproducción se coordina por documento. Web Speech pausa su locución nativa. Si otro lector usa el mismo `speechSynthesis`, se cancela la locución anterior y se reencola su segmento al reanudar. Solo el dueño de la locución puede cancelarla. Media Session cambia de dueño junto con la reproducción.
+
+- 2026-11-30: #77 confirmó #76 en `main` y reprodujo un caso distinto de #73. `MossServerEngine` desarma el plazo al recibir la primera muestra PCM completa. Con una muestra seguida de una conexión abierta sin datos, la siguiente lectura seguía pendiente a 400 ms con plazo inicial de 100 ms. La cancelación manual devolvió `AV_ABORTED`.
+- 2026-11-30: #77. El ESM alternativo de Vite pesó 31 306 bytes gzip y 24 096 bytes min+gzip. `pnpm size` usa un límite de 60 kB. RNF-PERF-01/12 documentan 15 kB min+gzip. Quedó planificada la medición y el desglose con tsup en un entorno donde funcione el build estándar.

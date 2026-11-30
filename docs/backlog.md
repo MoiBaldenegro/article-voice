@@ -1,20 +1,20 @@
 # Backlog
 
-Revisión del #75 (2026-11-30), en `main` (`e666b63`), contra la [visión](vision.md), los
+Revisión del #77 (2026-11-30), en `main` (`648d18b`), contra la [visión](vision.md), los
 [requisitos](02-requisitos/srs.md), el [contrato público](04-diseno/contrato-api-publica.md) y el
-[backlog por épicas](08-tareas/backlog.md). El contexto del #75 indica que el backlog de GitHub está
-vacío. Las propuestas previas siguen registradas aquí.
+[backlog por épicas](08-tareas/backlog.md). El contexto del #77 indica que el backlog de GitHub está
+vacío. Las tareas ya planificadas conservan su referencia en esta lista.
 
 ## Pendientes en orden de prioridad
 
 | Prioridad | Trabajo | Criterio de salida |
 | --- | --- | --- |
-| p1 | Pausar y reanudar la locución de `web-speech` (RF-08, planificado en #70). El elemento cambia a `paused` sin pausar la locución nativa. | Una prueba con voz local verifica pausa, reanudación de la misma locución, stop y Media Session. Saltar estando en pausa espera hasta reanudar. |
-| p1 | Coordinar lectores en la misma página (RF-25, RN-09, HU-04 CA-3, detectado en #75). Cada elemento tiene su propio registro. En Chromium, dos lectores con artículos distintos y un servidor PCM simulado quedaron en `playing` tras pulsar Play en ambos. | Al iniciar o reanudar un lector, el anterior queda en `paused`, conserva el segmento y deja de emitir audio. Volver al primero reanuda ese segmento y pausa el segundo. Una regresión con dos elementos y un servidor simulado verifica el traspaso en ambos sentidos. Probar también voz del sistema cuando esté disponible su pausa nativa. |
+| p1 | Acotar la inactividad del stream PCM de `moss-server` después de la primera muestra (RF-09/RN-07, #77). Un servidor HTTP de prueba envió una muestra completa y dejó la conexión abierta. Con un plazo inicial de 100 ms, la siguiente lectura seguía pendiente a los 400 ms y solo salió al cancelar. | Una prueba HTTP verifica que el stream inactivo se cancela con `AV_SERVER_ERROR` en el plazo de inactividad. Los fragmentos a tiempo renuevan el plazo y Stop o un salto de segmento conservan `AV_ABORTED`. La sesión informa el error y permite reintentar cuando ya se recibió audio. |
 | p1 | Elegir el idioma por el artículo o su ancestro (RN-10, planificado en #70). Con `html[lang=en]` y un artículo bajo `lang=es` se selecciona la voz inglesa. Sin idioma en `html`, se emite `AV_UNSUPPORTED_LANGUAGE`. | El idioma explícito del componente prevalece. El artículo o su ancestro más cercano tienen prioridad sobre `html`, en autodetección y con `for` o `target`. |
 | p2 | Actualizar la velocidad durante la sesión de `web-speech` (RF-20/RN-08, planificado en #70). Cambiar de 1 a 1.5 deja la siguiente locución a 1. | La siguiente locución usa la velocidad elegida sin reiniciar la sesión. Se verifican el selector, la propiedad `rate` y la persistencia. |
 | p2 | Aplicar la velocidad de `moss-server` una sola vez (RF-20/RN-08, planificado en #70). A 1.5 se envía `speed: 1.5` y se configura la salida PCM a 1.5. | Un servidor falso que respeta `speed` demuestra que el efecto total coincide con lo elegido, incluso al cambiarlo durante la sesión. |
 | p2 | Medir el tiempo hasta el primer audio y los cortes con `moss-server` real (planificado en #70). Reusar el arnés de #49. | Comando reproducible e informe con p95 de 20 repeticiones y cortes de una narración de 10 minutos, incluidos los límites de segmento. Comparación con ≤ 2 s y cero cortes. |
+| p2 | Medir y desglosar el peso del ESM con el build estándar (RNF-PERF-01/12, #77). El empaquetado local alternativo con Vite midió 31 306 bytes gzip y 24 096 bytes min+gzip. `pnpm size` tiene un límite de 60 kB y el [presupuesto documentado](06-calidad/rendimiento.md) es de 15 kB min+gzip. | Un comando reproducible informa el tamaño del ESM distribuido y su tamaño min+gzip usando el build estándar. El informe identifica los mayores contribuyentes y cuantifica la reducción necesaria para alcanzar el presupuesto. |
 
 ## Entrega de la 0.2.0 (#60, #61, #63 y #71)
 
@@ -35,16 +35,17 @@ cómo recuperar una ejecución que devuelva `ENEEDAUTH`. Consulta el
 ## Checklist de producción
 
 - El código integra autodetección y selección explícita, extracción y segmentación, los dos motores
-  del MVP, controles, resaltado, preferencias, Media Session, interfaz es/en y accesibilidad. Los
-  fallos de pausa, idioma, velocidad y coordinación entre lectores siguen abiertos en este backlog.
+  del MVP, controles, resaltado, preferencias, Media Session, interfaz es/en y accesibilidad. Quedan
+  los fallos de idioma, velocidad y espera de audio del backlog, además de las mediciones pendientes.
 - #73 cerró la espera indefinida del primer PCM con un plazo de 10 s por POST. #74 cerró el fallo de
   síntesis durante la pausa. El elemento entra en `error`, conserva el cursor y permite reintentar.
-- `pnpm verify` pasó con 399 pruebas en 27 suites, además de tipos, lint y formato. Pasaron también
-  las cinco pruebas del publicador. El build estándar de `pnpm api:check` encontró «Acceso denegado»
-  en esbuild al resolver `tsup.config.ts` en el sandbox de Windows. API Extractor pasó con el ESM
-  construido por Vite y las declaraciones generadas por tsup. Con ese ESM pasaron las seis pruebas
-  E2E y las tres de paquete en Chromium. Los fixtures se iniciaron y cerraron desde un script local
-  para evitar el timeout de cierre del gestor de servidores de Playwright en este entorno.
+- #76 resolvió el turno único por documento (RF-25/RN-09) y la pausa y reanudación nativas de
+  `web-speech` (RF-08, planificado en #70). Las regresiones en Chromium cubren el traspaso PCM y la
+  cola nativa instrumentada con dos lectores.
+- `pnpm verify` pasó con 401 pruebas en 27 suites, además de tipos, lint y formato. Pasaron las cinco
+  pruebas del publicador. El build estándar devolvió «Acceso denegado» en esbuild al resolver
+  `tsup.config.ts` en el sandbox de Windows. API Extractor pasó con el ESM construido por Vite y las
+  declaraciones generadas por tsup. Con ese ESM pasaron las ocho pruebas E2E en Chromium.
 - El [README](../README.md) explica instalación, uso, compilación y pruebas. #49 comprobó síntesis
   con pesos reales y avance de segmentos. Queda la medición de latencia y cortes planificada en #70.
   Integrar el componente en cinco minutos sigue siendo una métrica de la visión.
