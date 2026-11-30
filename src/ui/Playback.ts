@@ -80,6 +80,7 @@ export class Playback {
   private narration: Narration | null = null;
   private engine: SpeechEngine | null = null;
   private audio: AudioOutput | null = null;
+  #preparation: AbortController | undefined;
   #session: NarrationSession | null = null;
   #narratedArticle: Article | null = null;
   #lastCursor = -1;
@@ -151,7 +152,9 @@ export class Playback {
   }
 
   disconnect(): void {
-    if (this.#registry.active?.isFinished === false) this.#safe(() => this.stop());
+    if (this.#preparation || this.#registry.active?.isFinished === false) {
+      this.#safe(() => this.stop());
+    }
     this.#highlighted = -1;
     this.syncMediaSession('idle');
     this.#releasePlayback();
@@ -173,6 +176,14 @@ export class Playback {
   }
 
   stop(): void {
+    if (this.#preparation) {
+      this.#preparation.abort();
+      this.#preparation = undefined;
+      this.#disposeResources();
+      this.narration = null;
+      this.ui.setState('idle');
+      return;
+    }
     if (
       this.element.state === 'playing' ||
       this.element.state === 'paused' ||
@@ -237,7 +248,6 @@ export class Playback {
     const retry = previous?.state === 'error' && this.#narratedArticle === article;
 
     this.#disposeResources();
-    this.ui.setState('preparing');
     const serverUrl = el.getAttribute('server-url');
     const modelUrl = el.getAttribute('model-url');
     const ortWasmUrl = el.getAttribute('ort-wasm-url');
@@ -257,7 +267,19 @@ export class Playback {
         ? this.#withSystemVoiceFallback(primary, createEngine, request)
         : primary;
     this.engine = engine;
-    await engine.prepare();
+    const preparation = new AbortController();
+    this.#preparation = preparation;
+    const { signal } = preparation;
+    try {
+      this.ui.setState('preparing');
+      if (signal.aborted) return;
+      await engine.prepare(signal);
+    } catch (error) {
+      if (!signal.aborted) throw error;
+    } finally {
+      if (this.#preparation === preparation) this.#preparation = undefined;
+    }
+    if (signal.aborted) return;
     const available = engine.voices();
     this.#syncVoices(available);
     const narration = retry
@@ -281,8 +303,7 @@ export class Playback {
     const audio = createAudioOutput.call(el);
     this.audio = audio;
     const play = new PlayNarration(this.#registry, engine, audio);
-    const session = await this.#play(play, narration);
-    this.#session = session;
+    await this.#play(play, narration);
   }
 
   #chooseNarrationVoice(available: readonly VoiceId[]): VoiceId {

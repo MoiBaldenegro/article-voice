@@ -76,6 +76,85 @@ test('stop durante la descarga del módulo de reproducción permite volver a pul
   await expect(page.locator(root('av'))).toHaveAttribute('data-state', 'idle');
 });
 
+for (const action of ['detener', 'retirar'] as const) {
+  test(`al ${action} el lector se cancela el descubrimiento de voces`, async ({ page }) => {
+    const voices = 'http://localhost:4177/v1/audio/voices';
+    const speech = 'http://localhost:4177/v1/audio/speech';
+    const inputs: string[] = [];
+    const failedVoices: string[] = [];
+    page.on('request', (request) => {
+      if (request.url() === speech && request.method() === 'POST') {
+        inputs.push(request.postDataJSON().input);
+      }
+    });
+    page.on('requestfailed', (request) => {
+      if (request.url() === voices) failedVoices.push(request.failure()!.errorText);
+    });
+
+    let release = (): void => {};
+    const delayed = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(voices, async (route) => {
+      await delayed;
+      await route.fulfill({ json: { voices: ['default'] } });
+    });
+
+    const reader = page.locator('#av');
+    const run = await reader.evaluateHandle((element: ArticleVoiceElement) => {
+      const states: string[] = [];
+      const errors: unknown[] = [];
+      element.addEventListener('article-voice:statechange', (e) => {
+        states.push((e as CustomEvent).detail.state);
+      });
+      element.addEventListener('article-voice:error', (e) => {
+        errors.push((e as CustomEvent).detail);
+      });
+      return { element, states, errors, finished: false };
+    });
+    try {
+      const request = page.waitForRequest((req) => req.url() === voices && req.method() === 'GET');
+      await run.evaluate((run) => {
+        void run.element.play().then(
+          () => (run.finished = true),
+          (error) => run.errors.push(String(error)),
+        );
+      });
+      await request;
+      await expect(page.locator(root('av'))).toHaveAttribute('data-state', 'preparing');
+      if (action === 'detener') {
+        await page.locator(button('av', 'stop')).click();
+      } else {
+        await reader.evaluate((element) => element.remove());
+      }
+      expect(await run.evaluate(({ element }) => element.state)).toBe('idle');
+      await expect.poll(() => failedVoices).toEqual(['net::ERR_ABORTED']);
+      await expect.poll(() => run.evaluate(({ finished }) => finished)).toBe(true);
+    } finally {
+      release();
+      await page.unrouteAll({ behavior: 'wait' });
+    }
+
+    expect(await run.evaluate(({ states, errors }) => ({ states, errors }))).toEqual({
+      states: ['preparing', 'idle'],
+      errors: [],
+    });
+    expect(inputs).toEqual([]);
+
+    if (action === 'retirar') {
+      await run.evaluate(async ({ element }) => {
+        document.body.append(element);
+        await element.ready;
+      });
+    }
+    await page.locator(button('av', 'play')).click();
+    await expect(page.locator(root('av'))).toHaveAttribute('data-state', 'playing');
+    await expect.poll(() => inputs[0]).toMatch(/^Primera frase/);
+    const firstSegment = (await events(page)).find((event) => event.type === 'segment');
+    expect(firstSegment?.detail).toMatchObject({ index: 0 });
+  });
+}
+
 test('con el servidor caído usa la voz del sistema y emite article-voice:fallback', async ({
   page,
 }) => {
