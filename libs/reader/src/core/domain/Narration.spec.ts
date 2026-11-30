@@ -64,7 +64,7 @@ const VALID: Record<NarrationState, Record<string, NarrationState>> = {
   idle: { play: 'preparing' },
   preparing: { prepared: 'playing', cancelPreparation: 'idle', fail: 'error', stop: 'stopped' },
   playing: { pause: 'paused', stop: 'stopped', fail: 'error', segmentEnded: 'playing' },
-  paused: { resume: 'playing', stop: 'stopped' },
+  paused: { resume: 'playing', stop: 'stopped', fail: 'error' },
   stopped: { play: 'preparing' },
   error: { play: 'preparing', stop: 'stopped' },
 };

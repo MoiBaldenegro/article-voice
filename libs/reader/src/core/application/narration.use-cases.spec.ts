@@ -50,6 +50,33 @@ const segmentsQueued = (a: InMemoryAudioOutput): number[] => [
   ...new Set(a.queued.map((q) => q.segmentIndex)),
 ];
 
+async function pauseWithPendingSynthesis() {
+  const engine = new InMemorySpeechEngine();
+  const synthesize = engine.synthesize.bind(engine);
+  let rejectSynthesis: (error: DomainError) => void = () => undefined;
+  const waiting = jest.fn<void, [AbortSignal | undefined]>();
+  jest.spyOn(engine, 'synthesize').mockImplementation(async function* (text, voice, signal) {
+    if (text === seg(2).text) {
+      waiting(signal);
+      await new Promise<void>((_, reject) => (rejectSynthesis = reject));
+    }
+    yield* synthesize(text, voice, signal);
+  });
+  const s = setup(engine);
+  const n = make();
+  const session = await s.play.execute(n);
+  await flush();
+  expect(waiting).toHaveBeenCalledTimes(1);
+  s.audio.finishSegment(0);
+  s.pause.execute();
+  expect(n.state).toBe('paused');
+  expect(n.cursor).toBe(1);
+  const signal = waiting.mock.calls[0]?.[0];
+  const reject = (code: string) =>
+    rejectSynthesis(new (class extends DomainError {})(code, 'boom'));
+  return { ...s, n, session, signal, reject };
+}
+
 describe('PlayNarration', () => {
   it('prepara el motor, pasa a playing y sintetiza solo la ventana de lookahead', async () => {
     const s = setup();
@@ -156,6 +183,30 @@ describe('PlayNarration', () => {
 });
 
 describe('Pause / Resume / Stop', () => {
+  it('un fallo de síntesis en pausa conserva el cursor y el código y libera el registro', async () => {
+    const { n, session, registry, reject } = await pauseWithPendingSynthesis();
+    reject('AV_SERVER_ERROR');
+    await flush();
+    expect(n.state).toBe('error');
+    expect(n.cursor).toBe(1);
+    expect(n.errorCode).toBe('AV_SERVER_ERROR');
+    expect(session.isFinished).toBe(true);
+    expect(registry.active).toBeUndefined();
+  });
+
+  it('stop en pausa cancela la síntesis sin cambiar a error', async () => {
+    const { n, session, registry, stop, audio, signal, reject } = await pauseWithPendingSynthesis();
+    stop.execute();
+    expect(signal?.aborted).toBe(true);
+    reject('AV_ABORTED');
+    await flush();
+    expect(n.state).toBe('stopped');
+    expect(n.errorCode).toBeUndefined();
+    expect(session.isFinished).toBe(true);
+    expect(registry.active).toBeUndefined();
+    expect(audio.queued).toHaveLength(0);
+  });
+
   it('pause y resume actualizan narración y salida', async () => {
     const s = setup();
     const n = make();
@@ -202,6 +253,19 @@ describe('Pause / Resume / Stop', () => {
 });
 
 describe('SeekNarration', () => {
+  it('saltar en pausa cancela la síntesis previa y mantiene activa la sesión', async () => {
+    const { n, session, registry, seek, audio, signal, reject } = await pauseWithPendingSynthesis();
+    seek.execute(3);
+    expect(signal?.aborted).toBe(true);
+    reject('AV_ABORTED');
+    await flush();
+    expect(n.state).toBe('paused');
+    expect(n.cursor).toBe(3);
+    expect(n.errorCode).toBeUndefined();
+    expect(registry.active).toBe(session);
+    expect(segmentsQueued(audio)).toEqual([3, 4]);
+  });
+
   it('salta: limpia lo encolado y sintetiza desde el nuevo segmento', async () => {
     const s = setup();
     const n = make('n1', 8);

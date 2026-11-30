@@ -15,7 +15,7 @@ const TRANSITIONS: Readonly<Transitions> = {
   idle: { play: 'preparing' },
   preparing: { prepared: 'playing', cancelPreparation: 'idle', fail: 'error', stop: 'stopped' },
   playing: { pause: 'paused', stop: 'stopped', fail: 'error', segmentEnded: 'playing' },
-  paused: { resume: 'playing', stop: 'stopped' },
+  paused: { resume: 'playing', stop: 'stopped', fail: 'error' },
   stopped: { play: 'preparing' },
   error: { play: 'preparing', stop: 'stopped' },
 };
@@ -127,7 +127,7 @@ export class Narration {
     this._cursor += 1;
   }
 
-  /** Fallo (síntesis, descarga, inicio): preparing|playing → error; conserva el cursor. */
+  /** Fallo (síntesis, descarga, inicio): preparing|playing|paused → error; conserva el cursor. */
   fail(code: string): void {
     this.move('fail');
     this._errorCode = code;

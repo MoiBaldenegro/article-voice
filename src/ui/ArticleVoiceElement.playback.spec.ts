@@ -1,6 +1,7 @@
 /**
  * @jest-environment jsdom
  */
+import { DomainError } from '../../libs/reader/src/core-api.js';
 import { ArticleVoiceElement } from './ArticleVoiceElement.js';
 
 customElements.define('article-voice-full', class extends ArticleVoiceElement {});
@@ -59,10 +60,10 @@ const source = {
     title: 'Título',
     language: 'es',
     wordCount: 90,
-    blocks: [1, 2, 3].map((n) => ({
-      ref: `b${n}`,
+    blocks: ['breve', 'distinta', 'final'].map((word, index) => ({
+      ref: `b${index + 1}`,
       role: 'paragraph' as const,
-      text: `${PARAGRAPH} Otra frase aquí.`,
+      text: `${PARAGRAPH} Otra frase ${word}.`,
     })),
   }),
 };
@@ -201,6 +202,55 @@ describe('<article-voice> reproducción', () => {
     button(el, 'stop').click();
     expect(el.state).toBe('idle');
     el.remove();
+  });
+
+  it('emite un único error de síntesis en pausa y el botón play reintenta desde el cursor', async () => {
+    const { el, audio, events } = full({ fallback: 'none' });
+    let rejectSynthesis: (error: DomainError) => void = () => undefined;
+    const engine = fakeEngine();
+    const synthesize = engine.synthesize;
+    const first = jest.fn<ReturnType<typeof synthesize>, [string]>(synthesize);
+    first
+      .mockImplementationOnce(synthesize)
+      .mockImplementationOnce(synthesize)
+      .mockImplementationOnce(async function* () {
+        await new Promise<void>((_, reject) => (rejectSynthesis = reject));
+        yield* synthesize();
+      });
+    const retry = jest.fn<ReturnType<typeof synthesize>, [string]>(synthesize);
+    el.createEngine = jest
+      .fn()
+      .mockReturnValueOnce({ ...engine, synthesize: first })
+      .mockReturnValueOnce({ ...engine, synthesize: retry });
+
+    document.body.append(el);
+    try {
+      await el.ready;
+      await el.play();
+      await flush();
+      expect(first).toHaveBeenCalledTimes(3);
+      const secondSegment = first.mock.calls[1]?.[0];
+      expect(secondSegment).not.toBe(first.mock.calls[0]?.[0]);
+      audio.finish(0);
+      button(el, 'pause').click();
+      expect(el.state).toBe('paused');
+      expect(el.progress.segment).toBe(1);
+
+      rejectSynthesis(new (class extends DomainError {})('AV_SERVER_ERROR', 'boom'));
+      await flush();
+      expect(el.state).toBe('error');
+      expect(el.progress.segment).toBe(1);
+      expect(of(events, 'error').map((event) => event.detail.code)).toEqual(['AV_SERVER_ERROR']);
+
+      button(el, 'play').click();
+      await flush();
+      expect(el.state).toBe('playing');
+      expect(el.progress.segment).toBe(1);
+      expect(retry.mock.calls[0]?.[0]).toBe(secondSegment);
+      expect(of(events, 'error')).toHaveLength(1);
+    } finally {
+      el.remove();
+    }
   });
 
   it('next() y previous() mueven el cursor; sin narración no hacen nada', async () => {

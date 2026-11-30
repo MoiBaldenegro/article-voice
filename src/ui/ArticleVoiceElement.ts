@@ -152,6 +152,7 @@ export class ArticleVoiceElement extends BaseElement {
   #article: Article | null = null;
   #durationMs = 0;
   #narration: Narration | null = null;
+  #narratedArticle: Article | null = null;
   #session: NarrationSession | null = null;
   #engine: SpeechEngine | null = null;
   #audio: AudioOutput | null = null;
@@ -587,6 +588,8 @@ export class ArticleVoiceElement extends BaseElement {
       );
     }
     const rate = this.#effectiveRate();
+    const previous = this.#narration;
+    const retry = previous?.state === 'error' && this.#narratedArticle === article;
 
     this.#disposeResources();
     this.#setState('preparing');
@@ -612,21 +615,22 @@ export class ArticleVoiceElement extends BaseElement {
     await engine.prepare();
     const available = engine.voices();
     this.#syncVoices(available.map((v) => v.value));
-    const voice = this.#chooseNarrationVoice(available);
-
-    const segments = new Segmenter().segment(
-      article.blocks,
-      Language.of(article.language.value).value,
-    );
-    const narration = new Narration({
-      id: `av-${Date.now()}`,
-      segments,
-      voice,
-      rate,
-      engine: EngineKind.of(active.kind),
-      isFallback: active.fallback,
-    });
+    const narration = retry
+      ? previous
+      : new Narration({
+          id: `av-${Date.now()}`,
+          segments: new Segmenter().segment(
+            article.blocks,
+            Language.of(article.language.value).value,
+          ),
+          voice: this.#chooseNarrationVoice(available),
+          rate,
+          engine: EngineKind.of(active.kind),
+          isFallback: active.fallback,
+        });
+    narration.setRate(rate);
     this.#narration = narration;
+    this.#narratedArticle = article;
     this.#lastCursor = -1;
     this.#userStopped = false;
     const audio = this.createAudioOutput();

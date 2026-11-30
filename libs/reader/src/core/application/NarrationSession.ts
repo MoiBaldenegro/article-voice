@@ -120,7 +120,8 @@ export class NarrationSession {
 
   private fail(error: unknown, fallbackCode: string): void {
     const code = error instanceof DomainError ? error.code : fallbackCode;
-    if (this.narration.state === 'preparing' || this.narration.state === 'playing') {
+    const { state } = this.narration;
+    if (state === 'preparing' || state === 'playing' || state === 'paused') {
       this.narration.fail(code);
     }
     this.finish();
