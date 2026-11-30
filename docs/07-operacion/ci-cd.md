@@ -12,8 +12,8 @@ flowchart LR
   R -->|hay changesets| VPR[PR "Version Packages"]
   VPR -->|se fusiona| M
   R --> PACK[Tarball verificado]
-  PACK --> PUB[Publicación manual en npm]
-  PUB --> LANDING[PR de actualización de la landing]
+  PACK --> PUB[Publicación automática en npm con OIDC]
+  PUB --> LANDING[Pages comprueba el CDN y despliega]
 ```
 
 ## `ci.yml` (cada PR y cada push a `main`)
@@ -39,9 +39,33 @@ flowchart LR
 - En cada push, Release ejecuta `verify` y `api:check`, empaqueta el build con `pnpm pack` y
   comprueba en un directorio limpio que npm pueda instalar el tarball y que Node pueda importarlo.
 - El tarball validado queda en el artefacto `npm-package-<intento>` de la ejecución.
+- Sin changesets pendientes, `changesets/action` publica las versiones todavía ausentes en npm,
+  crea sus tags y releases en GitHub. Si la versión ya existe no vuelve a publicarla.
+- El merge en `main` autoriza la publicación estable; no requiere `NPM_PUBLISH_ENABLED`.
+  También se puede reintentar con **Run workflow** en `main`.
 - Pages se ejecuta tras un Release exitoso y exige que jsDelivr sirva el módulo fijado en el snippet.
 
-## Publicación manual desde el PR de versión
+## Configuración única de npm Trusted Publishing
+
+En <https://www.npmjs.com/package/article-voice/access>, un administrador del paquete debe añadir
+un **Trusted Publisher** de GitHub Actions con estos valores exactos:
+
+| Campo | Valor |
+| --- | --- |
+| Organization or user | `MoiBaldenegro` |
+| Repository | `article-voice` |
+| Workflow filename | `release.yml` |
+| Environment name | `npm-publish` |
+| Allowed actions | habilitar `npm publish` (publicación directa) |
+
+El entorno `npm-publish` ya existe en GitHub. Release solicita `id-token: write` y usa npm >=11.5.1
+con Node 22.14 o superior. No necesita un token npm ni una sesión local del agente.
+La confianza se configura en npm, no en los secrets de GitHub. Para Nightly se añade otro publisher
+con `nightly.yml`; sigue siendo optativo mediante `NPM_PUBLISH_ENABLED=true`.
+
+Referencia: <https://docs.npmjs.com/trusted-publishers/>.
+
+## Publicación manual de contingencia
 
 1. Tras fusionar el PR de versión, descarga `article-voice.tgz` del Release exitoso del commit
    integrado. Para una versión ya preparada, como la 0.2.0, usa el Release exitoso del commit aprobado.
@@ -58,7 +82,7 @@ flowchart LR
 
 - Acciones de terceros fijadas por **SHA** completo, actualizadas por Dependabot.
 - `permissions` mínimos por job (por defecto `contents: read`).
-- El job de Nightly que puede publicar corre en el entorno protegido `npm-publish`.
+- Release y Nightly publican en el entorno `npm-publish`.
 - Dependabot semanal para `devDependencies` y GitHub Actions.
 
 ## `nightly.yml` (cada noche y a demanda)
@@ -73,7 +97,7 @@ pendientes no publica nada. Nightly requiere además la variable `NPM_PUBLISH_EN
    usuario). Commit de `.changeset/` y PR.
 2. Al fusionar a `main`, `release.yml` abre el PR **Version Packages**, que sube la versión a
    `0.0.1-next.0` y escribe el CHANGELOG.
-3. Sigue el flujo manual con el tarball de esa versión y usa `--tag next`.
+3. Al fusionar el PR de versión, Release publica automáticamente la prerelease en `next`.
 4. Verificar: `npm view article-voice dist-tags` muestra `next: 0.0.1-next.0`.
 5. Para salir de prerelease: `pnpm changeset pre exit` en un PR.
 

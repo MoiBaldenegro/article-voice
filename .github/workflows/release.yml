@@ -3,6 +3,7 @@ name: Release
 on:
   push:
     branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: release
@@ -13,10 +14,13 @@ permissions:
 
 jobs:
   release:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    environment: npm-publish
     permissions:
       contents: write # rama de versión
       pull-requests: write # PR "Version Packages"
+      id-token: write # npm Trusted Publishing y provenance
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -24,10 +28,12 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+          registry-url: https://registry.npmjs.org
+      - run: npm install -g npm@^11.5.1
       - run: pnpm install --frozen-lockfile
       - run: pnpm verify
       - run: pnpm api:check
-      - name: Empaquetar para publicación manual
+      - name: Empaquetar y verificar antes de publicar
         run: pnpm pack --out "$RUNNER_TEMP/article-voice.tgz"
       - name: Instalar el tarball y cargar el paquete
         run: |
@@ -44,6 +50,9 @@ jobs:
       - uses: changesets/action@v2
         with:
           version-script: pnpm changeset version
+          publish-script: pnpm changeset publish
           pr-title: 'chore: Version Packages'
           commit-message: 'chore: Version Packages'
           github-token: ${{ secrets.GITHUB_TOKEN }}
+        env:
+          NPM_CONFIG_PROVENANCE: 'true'

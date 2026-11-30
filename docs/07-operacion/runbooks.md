@@ -45,8 +45,10 @@ inesperados en el owner.
    **Settings → Actions → General → Workflow permissions** y guardar el cambio. El job `release` ya
    solicita `pull-requests: write`. Al reintentar, confirmar que **Release** termina en verde y que
    **Version Packages** apunta a `main`.
-2. Si la [publicación manual](ci-cd.md#publicación-manual-desde-el-pr-de-versión) devuelve
-   `E404` o `ENEEDAUTH`, el mantenedor debe comprobar la cuenta activa, sus permisos de escritura en
-   `article-voice` y la configuración de autenticación y 2FA del paquete.
+2. Si la publicación devuelve `E404` o `ENEEDAUTH`, comprobar la
+   [configuración de Trusted Publishing](ci-cd.md#configuración-única-de-npm-trusted-publishing):
+   owner, repo, `release.yml`, entorno `npm-publish` y permiso de publicación directa `npm publish`.
+   No se resuelve iniciando sesión dentro de una corrida efímera. Corregir la confianza en npm y
+   ejecutar **Run workflow** de Release en `main`; no hace falta cambiar la versión ni crear tokens.
 3. Si la versión ya existe, compara `npm view article-voice@<versión> dist.integrity` con la integridad
    del tarball aprobado. Si coincide, completa la prueba de humo y el tag y release de GitHub.

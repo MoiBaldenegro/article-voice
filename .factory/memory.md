@@ -83,3 +83,14 @@ Agrega entradas cortas y fechadas; no borres las de otros salvo que ya no sean c
 
 - 2026-11-30: #70 confirmó #64–#67 en main. Chromium con el módulo actual y voces instrumentadas mostró que Web Speech conserva la velocidad inicial y que Pausa/Reanudar solo controlan la salida PCM. DomArticleSource lee solo el idioma de html. Con moss-server, el factor inicial se envía también al servidor. Consulta las reproducciones y prioridades en docs/backlog.md.
 - 2026-11-30: #70 verificó npm latest=0.1.0, HTTP 404 para 0.2.0 en npm y jsDelivr y el snippet 0.1.0 en Pages. El flujo vigente después de #63 es publicación manual del tarball aprobado por un mantenedor de npm. `package.json` usa LF en Git. Si el checkout de Windows lo convierte a CRLF, normalizar la copia antes de `pnpm verify` evita un falso fallo de Prettier.
+# Publicación automática (2026-11-30)
+
+- Por petición del propietario, Release vuelve a publicar automáticamente al integrar en main.
+  Conserva verify, api:check, tarball y smoke test; después ejecuta changesets/action con
+  publish-script: pnpm changeset publish, npm >=11.5.1, id-token: write y entorno npm-publish.
+- No requiere NPM_PUBLISH_ENABLED para versiones estables. Nightly conserva su opt-in.
+  No cambiar a publicación manual ni pedir npm login en sesiones efímeras: si npm rechaza OIDC,
+  configurar el Trusted Publisher (MoiBaldenegro/article-voice, release.yml, npm-publish,
+  permiso npm publish) según docs/07-operacion/ci-cd.md y reejecutar Release en main.
+- Validación local: 385 pruebas, tipos, lint, formato y api:check/build estándar correctos.
+
