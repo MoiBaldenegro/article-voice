@@ -47,6 +47,35 @@ test('play con servidor falso: playing, avanza segmentos hasta ended', async ({ 
   expect(Number(requests)).toBeGreaterThan(1);
 });
 
+test('stop durante la descarga del módulo de reproducción permite volver a pulsar play', async ({
+  page,
+}) => {
+  const module = /\/dist\/Playback-[\w-]+\.js$/;
+  let release = (): void => {};
+  const wait = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(module, async (route) => {
+    await wait;
+    await route.continue();
+  });
+
+  try {
+    const request = page.waitForRequest(module);
+    await page.locator(button('av', 'play')).click();
+    await request;
+    await expect(page.locator(root('av'))).toHaveAttribute('data-state', 'preparing');
+    await page.locator(button('av', 'stop')).click();
+    await expect(page.locator(root('av'))).toHaveAttribute('data-state', 'idle');
+  } finally {
+    release();
+  }
+  await page.locator(button('av', 'play')).click();
+  await expect(page.locator(root('av'))).toHaveAttribute('data-state', 'playing');
+  await page.locator(button('av', 'stop')).click();
+  await expect(page.locator(root('av'))).toHaveAttribute('data-state', 'idle');
+});
+
 test('con el servidor caído usa la voz del sistema y emite article-voice:fallback', async ({
   page,
 }) => {

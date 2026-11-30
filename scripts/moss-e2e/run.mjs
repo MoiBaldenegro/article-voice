@@ -169,7 +169,7 @@ function servePage() {
     const s = createServer((req, res) => {
       const p = new URL(req.url, 'http://x').pathname;
       if (p === '/') return res.writeHead(200, { 'content-type': types['.html'] }).end(html);
-      if (p === '/dist/index.js') {
+      if (/^\/dist\/[\w-]+\.js$/.test(p) && existsSync(join(root, p))) {
         return res
           .writeHead(200, { 'content-type': types['.js'] })
           .end(readFileSync(join(root, p)));

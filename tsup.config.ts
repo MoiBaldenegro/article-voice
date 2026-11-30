@@ -7,7 +7,27 @@ export default defineConfig({
   tsconfig: 'libs/reader/tsconfig.lib.json',
   platform: 'browser',
   target: 'es2022',
+  splitting: true,
   sourcemap: true,
   clean: true,
   outDir: 'dist',
+  esbuildPlugins: [
+    {
+      name: 'reuse-entry-core',
+      setup(build) {
+        // Deferred chunks can reuse the core API already evaluated by the entry.
+        // Keep the eager graph in index.js so it takes a single request.
+        build.onResolve({ filter: /\/core-api\.js$/ }, ({ importer }) => {
+          const path = importer.replaceAll('\\', '/');
+          if (
+            /\/src\/(?:playback-adapters\.ts|ui\/Playback\.ts|infrastructure\/(?:audio|dom|engines)\/)/.test(
+              path,
+            )
+          ) {
+            return { path: './index.js', external: true };
+          }
+        });
+      },
+    },
+  ],
 });

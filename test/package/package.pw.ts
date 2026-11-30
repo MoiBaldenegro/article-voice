@@ -5,13 +5,19 @@ const expected = { core: 'object', hasError: 'function', registered: 'function' 
 for (const page of ['vite.html', 'plain.html']) {
   test(`dist/ funciona desde ${page}`, async ({ page: p }) => {
     const errors: string[] = [];
+    const modules: string[] = [];
     p.on('pageerror', (e) => errors.push(String(e)));
+    p.on('request', (request) => {
+      const path = new URL(request.url()).pathname;
+      if (path.startsWith('/dist/') && path.endsWith('.js')) modules.push(path);
+    });
     await p.goto(`/${page}`);
     await p.waitForFunction(() => '__result' in window);
     expect(await p.evaluate(() => (window as unknown as { __result: unknown }).__result)).toEqual(
       expected,
     );
     expect(errors).toEqual([]);
+    if (page === 'plain.html') expect(modules).toEqual(['/dist/index.js']);
   });
 }
 

@@ -9,31 +9,22 @@ import {
   ResourceNotFoundError,
   EngineKind,
   HttpsUrl,
-  Language,
   MinWords,
-  Narration,
-  NarrationRegistry,
-  PauseNarration,
   PlaybackRate,
-  PlayNarration,
-  ResumeNarration,
   SelectEngine,
-  SeekNarration,
-  Segmenter,
-  SYSTEM_VOICE_LABEL,
-  StopNarration,
-  VoiceId,
   type ArticleSource,
   type AudioOutput,
   type DeviceCapabilities,
   type FallbackEvent,
-  type NarrationSession,
   type SegmentHighlighter,
   type SelectEngineOutput,
   type ServerProbe,
   type SpeechEngine,
 } from '../../libs/reader/src/core-api.js';
 import { localStoragePreferences, type PreferencesStore } from './preferences.js';
+import type { Playback } from './Playback.js';
+import { browserAdapters } from './browser-adapters.js';
+
 import { messagesFor, resolveUiLanguage, type Messages } from './i18n/index.js';
 
 const STYLES = `
@@ -97,8 +88,6 @@ export interface MediaSessionLike {
   setActionHandler(action: string, handler: (() => void) | null): void;
 }
 
-const MEDIA_ACTIONS = ['play', 'pause', 'stop', 'previoustrack', 'nexttrack'] as const;
-
 const EMPTY_SOURCE: ArticleSource = { candidates: () => [], extract: () => undefined };
 
 // Importar el paquete en SSR/Node no debe fallar: sin DOM la clase queda inerte.
@@ -147,23 +136,14 @@ export class ArticleVoiceElement extends BaseElement {
   /** Media Session (teclas multimedia, pantalla de bloqueo); por defecto `navigator.mediaSession`. */
   mediaSession: MediaSessionLike | null | undefined;
 
-  static readonly #playingByDocument = new WeakMap<Document, ArticleVoiceElement>();
-  static readonly #mediaOwners = new WeakMap<MediaSessionLike, ArticleVoiceElement>();
-
-  readonly #registry = new NarrationRegistry();
+  #playback: Playback | undefined;
   #active: ActiveEngine | null = null;
   #article: Article | null = null;
   #durationMs = 0;
-  #narration: Narration | null = null;
-  #narratedArticle: Article | null = null;
-  #session: NarrationSession | null = null;
-  #engine: SpeechEngine | null = null;
-  #audio: AudioOutput | null = null;
   #state: ArticleVoiceState = 'idle';
-  #lastCursor = -1;
-  #highlighted = -1;
-  #userStopped = false;
   #run = 0;
+  #content: Promise<void> | undefined;
+  #loadingPlayback: AbortController | undefined;
   #parts: {
     root: HTMLElement;
     meta: HTMLElement;
@@ -205,7 +185,7 @@ export class ArticleVoiceElement extends BaseElement {
     };
   }
   get progress(): ArticleVoiceProgress {
-    const n = this.#narration;
+    const n = this.#playback?.narration;
     const segments = n?.segments.length ?? 0;
     const segment = n ? n.cursor : 0;
     const total = this.#durationMs;
@@ -214,9 +194,9 @@ export class ArticleVoiceElement extends BaseElement {
     return { segment, segments, remainingMs };
   }
   get voices(): ReadonlyArray<{ id: string; name: string; languages: string[] }> {
-    if (!this.#engine || !this.#article) return [];
+    if (!this.#playback?.engine || !this.#article) return [];
     try {
-      return this.#engine.voices().map((v) => ({
+      return this.#playback?.engine.voices().map((v) => ({
         id: v.value,
         name: v.value,
         languages: [this.#article?.language.value ?? ''],
@@ -330,11 +310,9 @@ export class ArticleVoiceElement extends BaseElement {
   }
 
   disconnectedCallback(): void {
-    if (this.#registry.active?.isFinished === false) this.#safe(() => this.stop());
-    this.#highlighted = -1;
+    if (this.#loadingPlayback) this.stop();
+    this.#playback?.disconnect();
     this.highlighter?.clear();
-    this.#syncMediaSession('idle');
-    this.#releasePlayback();
   }
 
   attributeChangedCallback(name: string, oldValue: string | null, value: string | null): void {
@@ -345,8 +323,8 @@ export class ArticleVoiceElement extends BaseElement {
       return;
     }
     if (name === 'no-highlight') {
-      if (this.noHighlight) this.#syncHighlight('idle');
-      else this.#syncHighlight(this.#state);
+      if (this.noHighlight) this.#playback?.syncHighlight('idle');
+      else this.#playback?.syncHighlight(this.#state);
       return;
     }
     if (name === 'voice' || name === 'confirm-download') return;
@@ -357,18 +335,19 @@ export class ArticleVoiceElement extends BaseElement {
   /** Resuelve al empezar a sonar. Rechaza con el error del dominio (también emitido). */
   async play(): Promise<void> {
     await this.ready;
-    const session = this.#session;
-    if (session && !session.isFinished) {
-      if (this.#state === 'paused') {
-        this.#claimPlayback();
-        if (!session.isFinished)
-          this.#safeThrow(() => new ResumeNarration(this.#registry).execute());
-      }
-      return;
-    }
-    if (this.#state === 'preparing') return;
+    if (this.#playback?.resume()) return;
     try {
-      await this.#startNarration();
+      if (!this.#article) await this.#detect();
+      const article = this.#article;
+      if (!article)
+        throw new ResourceNotFoundError('AV_ARTICLE_NOT_FOUND', 'No hay artículo que leer', {
+          recoverable: true,
+        });
+      if (!this.#active)
+        throw new ResourceNotFoundError('AV_ENGINE_UNAVAILABLE', 'Ningún motor disponible');
+      if (this.#state === 'preparing') return;
+      const playback = this.#playback ?? (await this.#loadPlayback());
+      await playback?.start(article);
     } catch (error) {
       const detail = toErrorDetail(error);
       this.#errorCode = detail.code;
@@ -379,24 +358,25 @@ export class ArticleVoiceElement extends BaseElement {
   }
 
   pause(): void {
-    if (this.#state === 'playing') this.#safe(() => new PauseNarration(this.#registry).execute());
+    this.#playback?.pause();
   }
 
   stop(): void {
-    if (this.#state === 'playing' || this.#state === 'paused' || this.#state === 'preparing') {
-      this.#userStopped = true;
-      this.#safe(() => new StopNarration(this.#registry).execute());
+    if (this.#loadingPlayback) {
+      this.#loadingPlayback.abort();
+      this.#loadingPlayback = undefined;
+      this.#setState('idle');
+    } else {
+      this.#playback?.stop();
     }
   }
 
   next(): void {
-    const n = this.#narration;
-    if (n && this.#isActive()) this.#seek(n.cursor + 1);
+    this.#playback?.step(1);
   }
 
   previous(): void {
-    const n = this.#narration;
-    if (n && this.#isActive()) this.#seek(n.cursor - 1);
+    this.#playback?.step(-1);
   }
 
   /** Vuelve a detectar el artículo (contenido cargado después). */
@@ -406,36 +386,48 @@ export class ArticleVoiceElement extends BaseElement {
   }
 
   // ── Interno ──────────────────────────────────────────────────────────────────────────
+  async #loadPlayback(): Promise<Playback | undefined> {
+    const loading = new AbortController();
+    this.#loadingPlayback = loading;
+    this.#setState('preparing');
+    try {
+      const defaults =
+        this.createEngine && this.createAudioOutput
+          ? undefined
+          : browserAdapters.get(this)?.playback();
+      const [{ Playback }, adapters] = await Promise.all([import('./Playback.js'), defaults]);
+      if (loading.signal.aborted) return;
+      this.createEngine ??= adapters?.createEngine;
+      this.createAudioOutput ??= adapters?.createAudioOutput;
+      this.#playback = new Playback(this, {
+        active: () => this.#active,
+        state: () => this.#state,
+        rate: () => this.#effectiveRate(),
+        wantedVoice: () => this.#prefVoice ?? this.voice,
+        fallback: (active, voices) => {
+          this.#active = active;
+          this.#syncVoices(voices);
+          this.#syncUi();
+        },
+        setState: (state) => this.#setState(state),
+        syncVoices: (voices) => this.#syncVoices(voices),
+        emit: (type, detail) => this.#emit(type, detail),
+        reportError: (error) => this.#emit('article-voice:error', toErrorDetail(error)),
+        error: (code) => {
+          this.#errorCode = code;
+        },
+      });
+      return this.#playback;
+    } catch (error) {
+      if (!loading.signal.aborted) throw error;
+    } finally {
+      if (this.#loadingPlayback === loading) this.#loadingPlayback = undefined;
+    }
+  }
+
   #reflect(name: string, value: string | null): void {
     if (value === null) this.removeAttribute(name);
     else this.setAttribute(name, value);
-  }
-
-  #isActive(): boolean {
-    return this.#state === 'playing' || this.#state === 'paused';
-  }
-
-  #seek(index: number): void {
-    const n = this.#narration;
-    if (!n || index < 0 || index >= n.segments.length) return;
-    this.#safe(() => new SeekNarration(this.#registry).execute(index));
-  }
-
-  #safe(fn: () => void): void {
-    try {
-      fn();
-    } catch (error) {
-      this.#emit('article-voice:error', toErrorDetail(error));
-    }
-  }
-
-  #safeThrow(fn: () => void): void {
-    try {
-      fn();
-    } catch (error) {
-      this.#emit('article-voice:error', toErrorDetail(error));
-      throw error;
-    }
   }
 
   #buildTemplate(): void {
@@ -512,7 +504,7 @@ export class ArticleVoiceElement extends BaseElement {
     const run = ++this.#run;
     await this.#selectEngine(run);
     if (run !== this.#run) return;
-    if (this.articleSource !== EMPTY_SOURCE) await this.#detect();
+    if (this.articleSource !== EMPTY_SOURCE || browserAdapters.has(this)) await this.#detect(run);
   }
 
   async #selectEngine(run: number): Promise<void> {
@@ -545,8 +537,23 @@ export class ArticleVoiceElement extends BaseElement {
     }
   }
 
-  async #detect(): Promise<void> {
+  async #detect(run = this.#run): Promise<void> {
     try {
+      const adapters = browserAdapters.get(this);
+      if (adapters && this.articleSource === EMPTY_SOURCE) {
+        this.#content ??= adapters
+          .content()
+          .then(({ articleSource, highlighter }) => {
+            if (this.articleSource !== EMPTY_SOURCE) return;
+            this.articleSource = articleSource;
+            this.highlighter ??= highlighter;
+          })
+          .finally(() => {
+            this.#content = undefined;
+          });
+        await this.#content;
+      }
+      if (run !== this.#run) return;
       const minWords = this.#option(() => MinWords.from(this.getAttribute('min-words') ?? '120'));
       const rate = this.#option(() => PlaybackRate.from(this.getAttribute('rate') ?? '1'));
       const explicitId = this.getAttribute('for') ?? undefined;
@@ -570,234 +577,11 @@ export class ArticleVoiceElement extends BaseElement {
       }
       this.#emit('article-voice:ready', { article: this.article });
     } catch (error) {
+      if (run !== this.#run) return;
       this.#article = null;
       this.#durationMs = 0;
       this.#syncUi();
       this.#emit('article-voice:error', toErrorDetail(error));
-    }
-  }
-
-  async #startNarration(): Promise<void> {
-    if (!this.#article) await this.#detect();
-    const article = this.#article;
-    if (!article) {
-      throw new ResourceNotFoundError('AV_ARTICLE_NOT_FOUND', 'No hay artículo que leer', {
-        recoverable: true,
-      });
-    }
-    const active = this.#active;
-    if (!active)
-      throw new ResourceNotFoundError('AV_ENGINE_UNAVAILABLE', 'Ningún motor disponible');
-    if (!this.createEngine || !this.createAudioOutput) {
-      throw new ResourceNotFoundError(
-        'AV_ENGINE_UNAVAILABLE',
-        'El elemento no tiene motor ni salida de audio',
-      );
-    }
-    const rate = this.#effectiveRate();
-    const previous = this.#narration;
-    const retry = previous?.state === 'error' && this.#narratedArticle === article;
-
-    this.#disposeResources();
-    this.#setState('preparing');
-    const serverUrl = this.getAttribute('server-url');
-    const modelUrl = this.getAttribute('model-url');
-    const ortWasmUrl = this.getAttribute('ort-wasm-url');
-    const workerUrl = this.getAttribute('worker-url');
-    const request: EngineRequest = {
-      kind: active.kind,
-      ...(serverUrl ? { serverUrl } : {}),
-      ...(modelUrl ? { modelUrl } : {}),
-      ...(ortWasmUrl ? { ortWasmUrl } : {}),
-      ...(workerUrl ? { workerUrl } : {}),
-      language: article.language.value,
-      rate: rate.value,
-    };
-    const primary = this.createEngine(request);
-    const engine =
-      active.kind === 'moss-server' && this.fallback !== 'none'
-        ? this.#withSystemVoiceFallback(primary, this.createEngine, request)
-        : primary;
-    this.#engine = engine;
-    await engine.prepare();
-    const available = engine.voices();
-    this.#syncVoices(available.map((v) => v.value));
-    const narration = retry
-      ? previous
-      : new Narration({
-          id: `av-${Date.now()}`,
-          segments: new Segmenter().segment(
-            article.blocks,
-            Language.of(article.language.value).value,
-          ),
-          voice: this.#chooseNarrationVoice(available),
-          rate,
-          engine: EngineKind.of(active.kind),
-          isFallback: active.fallback,
-        });
-    narration.setRate(rate);
-    this.#narration = narration;
-    this.#narratedArticle = article;
-    this.#lastCursor = -1;
-    this.#userStopped = false;
-    const audio = this.createAudioOutput();
-    this.#audio = audio;
-    const play = new PlayNarration(this.#registry, engine, audio);
-    const session = await this.#play(play, narration);
-    this.#session = session;
-  }
-
-  #chooseNarrationVoice(available: readonly VoiceId[]): VoiceId {
-    const wanted = this.#prefVoice ?? this.getAttribute('voice');
-    return available.find((v) => v.value === wanted) ?? available[0] ?? VoiceId.of('default');
-  }
-
-  #withSystemVoiceFallback(
-    primary: SpeechEngine,
-    createEngine: NonNullable<ArticleVoiceElement['createEngine']>,
-    request: EngineRequest,
-  ): SpeechEngine {
-    const active = this.#active;
-    let engine = primary;
-    let serverDeliveredAudio = false;
-    let localVoice: VoiceId | undefined;
-    let paused = false;
-    const switchToLocal = async (signal?: AbortSignal): Promise<boolean> => {
-      const local = createEngine({ ...request, kind: 'web-speech' });
-      try {
-        await local.prepare(signal);
-        if (signal?.aborted || this.#active !== active) return false;
-        const voices = local.voices();
-        localVoice = this.#chooseNarrationVoice(voices);
-        primary.dispose();
-        engine = local;
-        if (paused) local.pause?.();
-        this.#active = { kind: 'web-speech', fallback: true };
-        this.#syncVoices(voices.map((v) => v.value));
-        this.#syncUi();
-        this.#emit(FALLBACK_EVENT, {
-          from: 'moss-server',
-          to: 'web-speech',
-          reason: 'server-synthesis-failed',
-          label: SYSTEM_VOICE_LABEL,
-        } satisfies FallbackEvent);
-        return true;
-      } finally {
-        if (engine !== local) local.dispose();
-      }
-    };
-    return {
-      get kind() {
-        return engine.kind;
-      },
-      prepare: (signal) => engine.prepare(signal),
-      voices: () => engine.voices(),
-      pause: () => {
-        paused = true;
-        engine.pause?.();
-      },
-      resume: () => {
-        paused = false;
-        engine.resume?.();
-      },
-      dispose: () => engine.dispose(),
-      async *synthesize(text, voice, signal) {
-        if (engine !== primary) {
-          yield* engine.synthesize(text, localVoice ?? voice, signal);
-          return;
-        }
-        try {
-          for await (const chunk of primary.synthesize(text, voice, signal)) {
-            serverDeliveredAudio = true;
-            yield chunk;
-          }
-          return;
-        } catch (error) {
-          if (
-            serverDeliveredAudio ||
-            signal?.aborted ||
-            !(error instanceof DomainError) ||
-            error.code !== 'AV_SERVER_ERROR'
-          ) {
-            throw error;
-          }
-          if (!(await switchToLocal(signal).catch(() => false))) throw error;
-        }
-        yield* engine.synthesize(text, localVoice ?? voice, signal);
-      },
-    };
-  }
-
-  async #play(play: PlayNarration, narration: Narration): Promise<NarrationSession> {
-    // La sesión se crea dentro de execute(); nos suscribimos en cuanto queda registrada.
-    const pending = play.execute(narration);
-    const session = this.#registry.active;
-    if (session) {
-      this.#session = session;
-      session.onChange(() => this.#onSessionChange());
-      this.#onSessionChange();
-    }
-    return pending;
-  }
-
-  #onSessionChange(): void {
-    const n = this.#narration;
-    if (!n) return;
-    if (n.state === 'playing') this.#claimPlayback();
-    if (n.state === 'stopped' || n.state === 'error') this.#releasePlayback();
-    let state: ArticleVoiceState;
-    switch (n.state) {
-      case 'idle':
-        state = 'idle';
-        break;
-      case 'stopped':
-        state = this.#userStopped ? 'idle' : 'ended';
-        break;
-      default:
-        state = n.state;
-    }
-    if (n.cursor !== this.#lastCursor && (state === 'playing' || state === 'paused')) {
-      this.#lastCursor = n.cursor;
-      this.#emit('article-voice:segment', { index: n.cursor, segments: n.segments.length });
-    }
-    if (n.state === 'error') {
-      this.#errorCode = n.errorCode;
-      this.#emit('article-voice:error', {
-        code: n.errorCode ?? 'AV_UNKNOWN',
-        message: 'La narración falló',
-      });
-    }
-    this.#syncHighlight(state);
-    this.#setState(state);
-    if (state === 'ended') this.#emit('article-voice:ended', {});
-  }
-
-  #claimPlayback(): void {
-    const owners = ArticleVoiceElement.#playingByDocument;
-    const previous = owners.get(this.ownerDocument);
-    if (previous === this) return;
-    owners.set(this.ownerDocument, this);
-    previous?.pause();
-  }
-
-  #releasePlayback(): void {
-    const owners = ArticleVoiceElement.#playingByDocument;
-    if (owners.get(this.ownerDocument) === this) owners.delete(this.ownerDocument);
-  }
-
-  #syncHighlight(state: ArticleVoiceState): void {
-    const n = this.#narration;
-    const h = this.highlighter;
-    if (!h) return;
-    const spans = n?.segments[n.cursor]?.spans;
-    if (spans && (state === 'playing' || state === 'paused') && !this.noHighlight) {
-      if (this.#highlighted !== n?.cursor) {
-        this.#highlighted = n?.cursor ?? -1;
-        h.highlight(spans);
-      }
-    } else if (this.#highlighted !== -1) {
-      this.#highlighted = -1;
-      h.clear();
     }
   }
 
@@ -808,64 +592,18 @@ export class ArticleVoiceElement extends BaseElement {
       return;
     }
     this.#state = state;
-    this.#syncMediaSession(state);
+    this.#playback?.syncMediaSession(state);
     this.#syncUi();
     this.#emit('article-voice:statechange', { state, previous });
   }
 
-  #syncMediaSession(state: ArticleVoiceState): void {
-    const session =
-      this.mediaSession !== undefined
-        ? this.mediaSession
-        : typeof navigator !== 'undefined' && 'mediaSession' in navigator
-          ? (navigator.mediaSession as unknown as MediaSessionLike)
-          : null;
-    if (!session) return;
-    const owners = ArticleVoiceElement.#mediaOwners;
-    const ownsSession = owners.get(session) === this;
-    try {
-      if (state !== 'playing' && state !== 'paused') {
-        if (ownsSession) {
-          owners.delete(session);
-          session.metadata = null;
-          session.playbackState = 'none';
-          for (const a of MEDIA_ACTIONS) session.setActionHandler(a, null);
-        }
-        return;
-      }
-      if (!ownsSession) {
-        if (state === 'paused') return;
-        owners.set(session, this);
-        const title =
-          this.#article?.title || (typeof document !== 'undefined' ? document.title : '');
-        if (typeof MediaMetadata !== 'undefined') {
-          session.metadata = new MediaMetadata({
-            title: title || 'article-voice',
-            artist: typeof location !== 'undefined' ? location.hostname : '',
-          });
-        }
-        const handlers: Record<(typeof MEDIA_ACTIONS)[number], () => void> = {
-          play: () => void this.play().catch(() => undefined),
-          pause: () => this.pause(),
-          stop: () => this.stop(),
-          previoustrack: () => this.previous(),
-          nexttrack: () => this.next(),
-        };
-        for (const a of MEDIA_ACTIONS) session.setActionHandler(a, handlers[a]);
-      }
-      session.playbackState = state === 'playing' ? 'playing' : 'paused';
-    } catch {
-      // Acciones no soportadas por el navegador: la Media Session es opcional.
-    }
-  }
-
   #applyRate(): void {
-    const n = this.#narration;
+    const n = this.#playback?.narration;
     const rate = this.#effectiveRate();
     this.#syncSpeed();
     if (n) {
       n.setRate(rate);
-      this.#audio?.setRate(rate.value);
+      this.#playback?.audio?.setRate(rate.value);
     }
   }
 
@@ -920,13 +658,6 @@ export class ArticleVoiceElement extends BaseElement {
     const chosen = this.#prefVoice ?? this.getAttribute('voice');
     if (chosen && ids.includes(chosen)) sel.value = chosen;
     p.voiceLabel.hidden = ids.length < 2;
-  }
-
-  #disposeResources(): void {
-    this.#engine?.dispose();
-    this.#audio?.close();
-    this.#engine = null;
-    this.#audio = null;
   }
 
   /** Un atributo inválido emite AV_INVALID_OPTION y se usa el valor por defecto. */
@@ -990,7 +721,11 @@ export class ArticleVoiceElement extends BaseElement {
   }
 }
 
-function toErrorDetail(error: unknown): { code: string; message: string; details?: unknown } {
+function toErrorDetail(error: unknown): {
+  code: string;
+  message: string;
+  details?: unknown;
+} {
   if (error instanceof DomainError) {
     return {
       code: error.code,

@@ -15,7 +15,7 @@
 
 | ID | Métrica | Presupuesto | Cómo se mide | Falla CI |
 | --- | --- | --- | --- | --- |
-| RNF-PERF-01 | `dist/index.js` (elemento + núcleo) min+gzip | ≤ 15 kB | size-limit | Sí |
+| RNF-PERF-01 | `dist/index.js` (elemento + núcleo) y sus imports estáticos min+gzip | ≤ 15 kB | `pnpm size:esm` | Sí |
 | RNF-PERF-02 | Tarball de npm | ≤ 300 kB (sin pesos ni wasm) | script de CI | Sí |
 | RNF-PERF-03 | Coste de importar el módulo en la página | ≤ 5 ms de script en Ref-D | Playwright + trazas | Aviso |
 | RNF-PERF-04 | `onnxruntime-web` fuera del bundle principal | 0 bytes de ORT en `dist/index.js` | size-limit (`ignore` falla si aparece) | Sí |
@@ -61,6 +61,29 @@ cambios medir y el ahorro se verifica sobre el ESM completo.
 | `libs/reader/src/core/application/NarrationSession.ts` | 4 967 |
 | Resto de módulos | 37 701 |
 | Bytes sin atribución en el metarchivo | 2 451 |
+
+### ESM de entrada tras #80
+
+`pnpm size:esm` conserva la minificación y compresión de #79. Además, sigue los imports
+estáticos de `dist/index.js`, mide cada archivo por separado y comprueba que la suma sea de
+15 000 B como máximo. También imprime el tamaño de cada módulo diferido y la suma de todos
+los módulos JavaScript distribuidos. El paquete npm y el CDN sirven los módulos desde el
+mismo directorio que `dist/index.js`.
+
+| Cambio acumulado | Entrada con imports estáticos, min+gzip | Ahorro acumulado frente a #79 |
+| --- | ---: | ---: |
+| Línea base #79 | 22 374 B | — |
+| Diferir motores y salida de audio | 19 689 B | 2 685 B |
+| Diferir la lógica de reproducción de `ArticleVoiceElement` | 18 368 B | 4 006 B |
+| Cargar los adaptadores del DOM al montar el lector | 15 876 B | 6 498 B |
+| Reutilizar el núcleo de `index.js` desde los módulos diferidos | 14 656 B | 7 718 B |
+| Versión final con el manejo de carga y las fábricas de reproducción | **14 697 B** | **7 677 B (34,3 %)** |
+
+El gzip de `dist/index.js` pasa de 30 942 B a 20 419 B. Al montar un lector, la detección y
+el resaltado añaden 3 002 B min+gzip. La página con el lector montado usa **17 699 B** hasta
+`ready`, 4 675 B menos que #79 y 2 699 B por encima de RNF-PERF-12. La primera reproducción
+carga otros 7 069 B min+gzip. La suma de todos los módulos publicados es **24 768 B**,
+2 394 B más que el ESM monolítico de #79 al comprimir cada archivo por separado.
 
 ## Presupuestos de la voz
 

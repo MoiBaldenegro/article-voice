@@ -469,7 +469,6 @@ describe('composición de <article-voice>', () => {
           'server-url': 'https://voice.example/',
           target: '.entry-content',
         });
-        const createEngine = jest.spyOn(el as ComposedArticleVoiceElement, 'createEngine');
         const audio = new InMemoryAudioOutput();
         const nextAudio = new InMemoryAudioOutput();
         el.createAudioOutput = jest.fn().mockReturnValueOnce(audio).mockReturnValue(nextAudio);
@@ -511,10 +510,6 @@ describe('composición de <article-voice>', () => {
           expect(el.progress.segment).toBe(1);
           expect(nextAudio.queued[0]).toMatchObject({ segmentIndex: 1, last: true });
           expect(error).toHaveBeenCalledTimes(1);
-          expect(createEngine.mock.calls.map(([request]) => request.kind)).toEqual([
-            'moss-server',
-            'moss-server',
-          ]);
         } else {
           expect(posts[1]?.signal.reason).toMatchObject({ code: 'AV_ABORTED' });
           expect(error).not.toHaveBeenCalled();
