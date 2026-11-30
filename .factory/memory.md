@@ -87,7 +87,10 @@ Agrega entradas cortas y fechadas; no borres las de otros salvo que ya no sean c
 
 - Por petición del propietario, Release vuelve a publicar automáticamente al integrar en main.
   Conserva verify, api:check, tarball y smoke test; después ejecuta changesets/action con
-  publish-script: pnpm changeset publish, npm >=11.5.1, id-token: write y entorno npm-publish.
+  publish-script: node scripts/publish.cjs, npm >=11.5.1, id-token: write y entorno npm-publish.
+  Publica directamente el tarball verificado con npm y luego ejecuta changeset git-tag;
+  conserva CHANGESETS_OUTPUT para crear tags y GitHub Releases. No usar pnpm para publicar:
+  la ruta indirecta devolvió ENEEDAUTH incluso con npm_config_npm_path.
 - No requiere NPM_PUBLISH_ENABLED para versiones estables. Nightly conserva su opt-in.
   No cambiar a publicación manual ni pedir npm login en sesiones efímeras: si npm rechaza OIDC,
   configurar el Trusted Publisher (MoiBaldenegro/article-voice, release.yml, npm-publish,

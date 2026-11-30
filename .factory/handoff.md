@@ -1,9 +1,10 @@
 # Handoff
 
-- Atención: pnpm 10.8 usa su npm incluido cuando Changesets 3 publica. Instalar npm 11 global
-  no basta; Release fija npm_config_npm_path al npm-cli.js actualizado para que soporte OIDC.
-  La ejecución 46471268419 sin esa corrección devolvió ENEEDAUTH. Verificar el último Release
-  antes de atribuir el fallo exclusivamente a la configuración de confianza en npm.
+- Implementación final: scripts/publish.cjs llama directamente a npm publish sobre el tarball
+  verificado, seguido de pnpm changeset git-tag con CHANGESETS_OUTPUT heredado para GitHub Release.
+  No usa pnpm changeset publish ni npm_config_npm_path. Es idempotente si la versión ya existe
+  y aborta ante fallos del registro o publicación. Pasaron 385 pruebas más 4 del publicador.
+  Verificar la ejecución 46472121687 para conocer el resultado de la publicación directa con OIDC.
 
 - 2026-11-30: el propietario pidió publicación automática. Se restauró en Release con OIDC,
   npm >=11.5.1, entorno npm-publish, publish-script y workflow_dispatch restringido a main.
