@@ -127,3 +127,5 @@ Agrega entradas cortas y fechadas; no borres las de otros salvo que ya no sean c
 - 2026-11-30 · #82. Jest usa `modulePathIgnorePatterns` para excluir `<rootDir>/temp/` del rastreo de Haste y del descubrimiento de suites. Las copias persistentes de trabajo pueden quedarse bajo `temp/` sin el desvío a `temp/node_modules/` que se usó en #81.
 
 - 2026-11-30 · #83. La detección DOM se empaqueta en `dist/index.js` y el resaltado y la presentación de reproducción se cargan con Play. `pnpm test:package` registra las rutas únicas hasta `article-voice:ready` en `esm-hasta-ready.json`. La prueba llama a `minGzipSize` de `scripts/measure-esm.cjs`, que también usa `pnpm size:esm`. Ambos controles dan 14 990 B min+gzip.
+
+- 2026-11-30 · #84. `Playback.start()` espera `engine.prepare()` antes de registrar la sesión. Con el GET de voces de MOSS retenido, `stop()` emite `AV_INVALID_NARRATION_TRANSITION` y al liberar el GET se inicia un POST. Retirar el elemento durante el GET también inicia síntesis. El p1 de #84 cubre este tramo; la regresión de #83 cubre detener durante la descarga de los módulos ESM.

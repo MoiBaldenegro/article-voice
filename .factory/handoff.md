@@ -1,6 +1,15 @@
 # Handoff
 
-- 2026-11-30 · #83. La detección DOM se incluye en la entrada. El resaltado y los controles internos de reproducción se inicializan al arrancar Play. El build aplica minificación sintáctica de esbuild. La prueba en Chromium escribe `esm-hasta-ready.json` y usa el mismo medidor que `pnpm size:esm`.
-- Chromium solicitó solo `/dist/index.js` antes de `article-voice:ready` (14 990 B min+gzip, 10 B de margen). `size:esm` dio la misma cifra para la entrada. El resultado y la reproducción están en `docs/06-calidad/rendimiento.md`.
-- Pasaron `pnpm verify` (411 pruebas en 29 suites), `pnpm api:check`, `pnpm size:esm` y las suites Chromium de paquete (3), E2E (9) y accesibilidad (3). Por las restricciones de rutas de este sandbox, tsup corrió con `subst` sobre `temp/issue-83`. Las suites Chromium usaron el mismo build desde la ruta real y los servidores se cerraron en `finally`. Node 22.16.0 dio los mismos bytes al comprimir el ESM minificado.
-- Siguiente paso. La fábrica puede ejecutar su suite y publicar el cambio de #83. Los pendientes de idioma, velocidad y latencia de MOSS real ya están registrados en #70.
+- 2026-11-30 · #84. Revisé `main` (`ce8f622`) contra la visión y actualicé `docs/architecture.md`
+  y `docs/backlog.md`. #82 cerró el problema de Jest con `temp/`. #83 cumplió los 15 kB hasta
+  `article-voice:ready`. Siguen pendientes el idioma, las dos correcciones de velocidad y la
+  medición con MOSS real de #70.
+- Pasaron `pnpm verify` (411 pruebas en 29 suites), API Extractor, `pnpm size:esm` y 15 pruebas
+  Chromium de paquete, E2E y accesibilidad. El build estándar usó `subst` con `temp/issue-83`
+  por el error de acceso de esbuild desde la ruta habitual. Los tres ESM usados en Chromium
+  coincidieron con ese build.
+- `productionReady: false`. En Chromium, al detener o retirar el lector mientras espera
+  `GET /v1/audio/voices`, la respuesta aún desencadena síntesis y reproducción. La ruta exacta
+  para reproducirlo está en `docs/backlog.md` y hay un arnés local en `temp/issue-84-stop.mjs`.
+- Siguiente paso. Ejecutar el p1 propuesto en `.factory/outbox/result.json`: cancelar la preparación
+  al detener o retirar el lector y añadir una regresión con descubrimiento de voces demorado.
