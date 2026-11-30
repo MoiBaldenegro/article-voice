@@ -15,6 +15,7 @@ import {
 export const DEFAULT_MODEL = 'moss-tts-nano';
 export const DEFAULT_SAMPLE_RATE = 48000;
 export const DEFAULT_FIRST_PCM_TIMEOUT_MS = 10_000;
+export const DEFAULT_PCM_IDLE_TIMEOUT_MS = 10_000;
 
 export interface MossServerEngineOptions {
   readonly serverUrl: string;
@@ -27,6 +28,8 @@ export interface MossServerEngineOptions {
   readonly voicesTimeoutMs?: number;
   /** Espera máxima desde el POST hasta la primera muestra PCM completa, en ms. */
   readonly firstPcmTimeoutMs?: number;
+  /** Espera máxima de una lectura después del primer PCM, en ms. */
+  readonly pcmIdleTimeoutMs?: number;
   readonly speed?: number;
   readonly sampleRate?: number;
   /** Para pruebas; por defecto el `fetch` global. */
@@ -55,6 +58,7 @@ export class MossServerEngine implements SpeechEngine {
   private readonly discoverVoices: boolean;
   private readonly voicesTimeoutMs: number;
   private readonly firstPcmTimeoutMs: number;
+  private readonly pcmIdleTimeoutMs: number;
   private readonly doFetch: typeof fetch;
   private ready = false;
   private readonly lifecycle = new AbortController();
@@ -71,6 +75,7 @@ export class MossServerEngine implements SpeechEngine {
     this.discoverVoices = options.discoverVoices ?? false;
     this.voicesTimeoutMs = options.voicesTimeoutMs ?? 1500;
     this.firstPcmTimeoutMs = options.firstPcmTimeoutMs ?? DEFAULT_FIRST_PCM_TIMEOUT_MS;
+    this.pcmIdleTimeoutMs = options.pcmIdleTimeoutMs ?? DEFAULT_PCM_IDLE_TIMEOUT_MS;
     this.doFetch = options.fetch ?? ((...args) => globalThis.fetch(...args));
   }
 
@@ -98,7 +103,7 @@ export class MossServerEngine implements SpeechEngine {
     const onAbort = (): void => ac.abort(aborted());
     signal?.addEventListener('abort', onAbort, { once: true });
     this.lifecycle.signal.addEventListener('abort', onAbort, { once: true });
-    const timer = setTimeout(() => {
+    let timer = setTimeout(() => {
       ac.abort(this.serverError('El servidor de voz no entregó audio a tiempo'));
     }, this.firstPcmTimeoutMs);
 
@@ -156,8 +161,15 @@ export class MossServerEngine implements SpeechEngine {
           const samples = pcm16ToFloat32(pending.subarray(0, usable));
           pending = pending.slice(usable);
           yield { samples, sampleRate: this.sampleRate };
+          // El plazo corre mientras el consumidor espera más PCM.
+          timer = setTimeout(() => {
+            ac.abort(
+              this.serverError('El servidor de voz dejó de entregar audio', response.status),
+            );
+          }, this.pcmIdleTimeoutMs);
         }
       } finally {
+        clearTimeout(timer);
         await reader.cancel().catch(() => undefined);
       }
     } finally {

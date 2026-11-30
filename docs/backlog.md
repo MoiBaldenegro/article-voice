@@ -9,7 +9,6 @@ vacío. Las tareas ya planificadas conservan su referencia en esta lista.
 
 | Prioridad | Trabajo | Criterio de salida |
 | --- | --- | --- |
-| p1 | Acotar la inactividad del stream PCM de `moss-server` después de la primera muestra (RF-09/RN-07, #77). Un servidor HTTP de prueba envió una muestra completa y dejó la conexión abierta. Con un plazo inicial de 100 ms, la siguiente lectura seguía pendiente a los 400 ms y solo salió al cancelar. | Una prueba HTTP verifica que el stream inactivo se cancela con `AV_SERVER_ERROR` en el plazo de inactividad. Los fragmentos a tiempo renuevan el plazo y Stop o un salto de segmento conservan `AV_ABORTED`. La sesión informa el error y permite reintentar cuando ya se recibió audio. |
 | p1 | Elegir el idioma por el artículo o su ancestro (RN-10, planificado en #70). Con `html[lang=en]` y un artículo bajo `lang=es` se selecciona la voz inglesa. Sin idioma en `html`, se emite `AV_UNSUPPORTED_LANGUAGE`. | El idioma explícito del componente prevalece. El artículo o su ancestro más cercano tienen prioridad sobre `html`, en autodetección y con `for` o `target`. |
 | p2 | Actualizar la velocidad durante la sesión de `web-speech` (RF-20/RN-08, planificado en #70). Cambiar de 1 a 1.5 deja la siguiente locución a 1. | La siguiente locución usa la velocidad elegida sin reiniciar la sesión. Se verifican el selector, la propiedad `rate` y la persistencia. |
 | p2 | Aplicar la velocidad de `moss-server` una sola vez (RF-20/RN-08, planificado en #70). A 1.5 se envía `speed: 1.5` y se configura la salida PCM a 1.5. | Un servidor falso que respeta `speed` demuestra que el efecto total coincide con lo elegido, incluso al cambiarlo durante la sesión. |
@@ -36,9 +35,11 @@ cómo recuperar una ejecución que devuelva `ENEEDAUTH`. Consulta el
 
 - El código integra autodetección y selección explícita, extracción y segmentación, los dos motores
   del MVP, controles, resaltado, preferencias, Media Session, interfaz es/en y accesibilidad. Quedan
-  los fallos de idioma, velocidad y espera de audio del backlog, además de las mediciones pendientes.
+  los fallos de idioma y velocidad del backlog, además de las mediciones pendientes.
 - #73 cerró la espera indefinida del primer PCM con un plazo de 10 s por POST. #74 cerró el fallo de
   síntesis durante la pausa. El elemento entra en `error`, conserva el cursor y permite reintentar.
+- #78 limita a 10 s cada espera tras recibir PCM (RF-09/RN-07). Si vence el plazo, la sesión
+  informa el fallo y permite reintentar desde el cursor con el mismo motor.
 - #76 resolvió el turno único por documento (RF-25/RN-09) y la pausa y reanudación nativas de
   `web-speech` (RF-08, planificado en #70). Las regresiones en Chromium cubren el traspaso PCM y la
   cola nativa instrumentada con dos lectores.

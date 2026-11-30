@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { setTimeout as delay } from 'node:timers/promises';
 import { VoiceId, type AudioChunk } from '../../../libs/reader/src/core-api.js';
 import { speechEngineContract } from '../../../libs/reader/src/core/domain/outbound/testing/contracts.js';
 import { MossServerEngine } from './MossServerEngine.js';
@@ -124,21 +125,81 @@ describe('MossServerEngine', () => {
     },
   );
 
-  it('sigue leyendo después del plazo si ya recibió PCM', async () => {
+  it('cancela la lectura y cierra la conexión cuando deja de llegar PCM completo', async () => {
+    let resolveClosed!: () => void;
+    const closed = new Promise<void>((resolve) => (resolveClosed = resolve));
+    handler = (_req, res) => {
+      res.once('close', resolveClosed);
+      res.writeHead(200, { 'content-type': 'audio/pcm' });
+      res.write(pcm(16384));
+      res.write(Buffer.from([0])); // media muestra; la conexión queda abierta
+    };
+    const e = await ready({ pcmIdleTimeoutMs: 200 });
+    const stream = e.synthesize('x', voice, AbortSignal.timeout(1000))[Symbol.asyncIterator]();
+    try {
+      await expect(stream.next()).resolves.toMatchObject({
+        done: false,
+        value: { samples: Float32Array.of(0.5) },
+      });
+      await expect(stream.next()).rejects.toMatchObject({
+        code: 'AV_SERVER_ERROR',
+        recoverable: true,
+      });
+      await closed;
+    } finally {
+      await stream.return?.();
+    }
+  });
+
+  it('renueva el plazo con cada fragmento y conserva el último al cerrar normalmente', async () => {
     let response!: ServerResponse;
     handler = (_req, res) => {
       response = res;
       res.writeHead(200, { 'content-type': 'audio/pcm' });
       res.write(pcm(16384));
     };
-    const e = await ready({ firstPcmTimeoutMs: 500 });
+    const e = await ready({ pcmIdleTimeoutMs: 500 });
     const stream = e.synthesize('x', voice)[Symbol.asyncIterator]();
     try {
       await expect(stream.next()).resolves.toMatchObject({
         done: false,
         value: { samples: Float32Array.of(0.5) },
       });
-      await new Promise((resolve) => setTimeout(resolve, 600));
+      await Promise.all([
+        expect(stream.next()).resolves.toMatchObject({
+          done: false,
+          value: { samples: Float32Array.of(-0.5) },
+        }),
+        delay(300).then(() => response.write(pcm(-16384))),
+      ]);
+      await Promise.all([
+        expect(stream.next()).resolves.toMatchObject({
+          done: false,
+          value: { samples: Float32Array.of(0.25) },
+        }),
+        delay(300).then(() => response.end(pcm(8192))),
+      ]);
+      await expect(stream.next()).resolves.toMatchObject({ done: true });
+    } finally {
+      await stream.return?.();
+    }
+  });
+
+  it('sigue disponible si el consumidor espera antes de pedir más PCM', async () => {
+    let response!: ServerResponse;
+    handler = (_req, res) => {
+      response = res;
+      res.writeHead(200, { 'content-type': 'audio/pcm' });
+      res.write(pcm(16384));
+    };
+    const e = await ready({ pcmIdleTimeoutMs: 500 });
+    const stream = e.synthesize('x', voice)[Symbol.asyncIterator]();
+    try {
+      await expect(stream.next()).resolves.toMatchObject({
+        done: false,
+        value: { samples: Float32Array.of(0.5) },
+      });
+      await delay(600);
       response.end(pcm(-16384));
       await expect(stream.next()).resolves.toMatchObject({
         done: false,
@@ -184,20 +245,22 @@ describe('MossServerEngine', () => {
     });
   });
 
-  it('abort durante la respuesta → AV_ABORTED', async () => {
+  it('abort mientras la lectura de PCM está pendiente → AV_ABORTED', async () => {
     handler = (_req, res) => {
       res.writeHead(200);
       res.write(pcm(1, 2)); // y no termina
     };
     const e = await ready();
     const ac = new AbortController();
-    const run = async (): Promise<void> => {
-      for await (const _ of e.synthesize('x', voice, ac.signal)) {
-        void _;
-        ac.abort();
-      }
-    };
-    await expect(run()).rejects.toMatchObject({ code: 'AV_ABORTED' });
+    const stream = e.synthesize('x', voice, ac.signal)[Symbol.asyncIterator]();
+    try {
+      await expect(stream.next()).resolves.toMatchObject({ done: false });
+      const next = stream.next();
+      ac.abort();
+      await expect(next).rejects.toMatchObject({ code: 'AV_ABORTED' });
+    } finally {
+      await stream.return?.();
+    }
   });
 
   it('abort antes de recibir cabeceras → AV_ABORTED', async () => {

@@ -6,7 +6,10 @@ import type { AddressInfo } from 'node:net';
 import { InMemoryAudioOutput } from '../libs/reader/src/core/domain/outbound/testing/InMemoryAudioOutput.js';
 import { defineArticleVoice, type ArticleVoiceElement } from '../libs/reader/src/index.js';
 import type { ComposedArticleVoiceElement } from './compose.js';
-import { DEFAULT_FIRST_PCM_TIMEOUT_MS } from './infrastructure/engines/MossServerEngine.js';
+import {
+  DEFAULT_FIRST_PCM_TIMEOUT_MS,
+  DEFAULT_PCM_IDLE_TIMEOUT_MS,
+} from './infrastructure/engines/MossServerEngine.js';
 import type { SystemVoice, UtteranceLike } from './infrastructure/engines/WebSpeechEngine.js';
 import { createHttpServerProbe } from './infrastructure/net/HttpServerProbe.js';
 import { PREFERENCES_KEY } from './ui/preferences.js';
@@ -429,6 +432,111 @@ describe('composición de <article-voice>', () => {
       jest.useRealTimers();
     }
   });
+
+  it.each(['reintento', 'stop', 'salto'])(
+    'maneja la inactividad tras recibir PCM con %s',
+    async (action) => {
+      jest.useFakeTimers();
+      const posts: { text: string; signal: AbortSignal }[] = [];
+      const fetch = jest.fn(async (_url: string, init: RequestInit) => {
+        if (init.method === 'HEAD') return { status: 200 };
+        if (init.method === 'GET') return { ok: true, json: async () => ({ voices: ['server'] }) };
+        const signal = init.signal!;
+        posts.push({ text: JSON.parse(String(init.body)).input, signal });
+        const stalls = posts.length === 2;
+        const chunks = [Uint8Array.of(0, 64)];
+        if (stalls) chunks.push(Uint8Array.of(0, 32));
+        const read = async () => {
+          const value = chunks.shift();
+          if (value) return { done: false, value };
+          if (!stalls) return { done: true };
+          return new Promise<never>((_resolve, reject) => {
+            signal.addEventListener('abort', () => reject(new DOMException('', 'AbortError')), {
+              once: true,
+            });
+          });
+        };
+        return {
+          ok: true,
+          status: 200,
+          body: { getReader: () => ({ read, cancel: async () => {} }) },
+        };
+      });
+      const previousFetch = Object.getOwnPropertyDescriptor(globalThis, 'fetch');
+      Object.defineProperty(globalThis, 'fetch', { value: fetch, configurable: true });
+      try {
+        const el = mountReader({
+          'server-url': 'https://voice.example/',
+          target: '.entry-content',
+        });
+        const createEngine = jest.spyOn(el as ComposedArticleVoiceElement, 'createEngine');
+        const audio = new InMemoryAudioOutput();
+        const nextAudio = new InMemoryAudioOutput();
+        el.createAudioOutput = jest.fn().mockReturnValueOnce(audio).mockReturnValue(nextAudio);
+        const fallback = jest.fn();
+        const error = jest.fn();
+        el.addEventListener('article-voice:fallback', fallback);
+        el.addEventListener('article-voice:error', error);
+
+        await el.play();
+        await jest.advanceTimersByTimeAsync(DEFAULT_PCM_IDLE_TIMEOUT_MS - 1);
+        expect(posts).toHaveLength(2);
+        expect(audio.queued.map(({ segmentIndex, last }) => [segmentIndex, last])).toEqual([
+          [0, true],
+          [1, false],
+        ]);
+        audio.finishSegment(0);
+        expect(el.progress.segment).toBe(1);
+        expect(posts[1]?.signal.aborted).toBe(false);
+
+        if (action === 'stop') el.stop();
+        if (action === 'salto') el.previous();
+        await jest.advanceTimersByTimeAsync(1);
+
+        if (action === 'reintento') {
+          expect(posts[1]?.signal.reason).toMatchObject({ code: 'AV_SERVER_ERROR' });
+          expect(el.state).toBe('error');
+          expect(el.progress.segment).toBe(1);
+          expect(error).toHaveBeenCalledTimes(1);
+          expect(error).toHaveBeenCalledWith(
+            expect.objectContaining({
+              detail: expect.objectContaining({ code: 'AV_SERVER_ERROR' }),
+            }),
+          );
+
+          await el.play();
+          await jest.advanceTimersByTimeAsync(0);
+          expect(posts[2]?.text).toBe(posts[1]?.text);
+          expect(el.state).toBe('playing');
+          expect(el.progress.segment).toBe(1);
+          expect(nextAudio.queued[0]).toMatchObject({ segmentIndex: 1, last: true });
+          expect(error).toHaveBeenCalledTimes(1);
+          expect(createEngine.mock.calls.map(([request]) => request.kind)).toEqual([
+            'moss-server',
+            'moss-server',
+          ]);
+        } else {
+          expect(posts[1]?.signal.reason).toMatchObject({ code: 'AV_ABORTED' });
+          expect(error).not.toHaveBeenCalled();
+          if (action === 'salto') {
+            expect(el.state).toBe('playing');
+            expect(el.progress.segment).toBe(0);
+            expect(posts[2]?.text).toBe(posts[0]?.text);
+          } else {
+            expect(el.state).toBe('idle');
+            expect(posts).toHaveLength(2);
+          }
+        }
+        expect(el.activeEngine).toEqual({ kind: 'moss-server', fallback: false });
+        expect(fallback).not.toHaveBeenCalled();
+      } finally {
+        document.body.replaceChildren();
+        if (previousFetch) Object.defineProperty(globalThis, 'fetch', previousFetch);
+        else Reflect.deleteProperty(globalThis, 'fetch');
+        jest.useRealTimers();
+      }
+    },
+  );
 
   it.each([
     { attribute: null, saved: null, expected: 'paulina-natural-es-mx' },

@@ -1,6 +1,6 @@
 # Arquitectura
 
-Estado del código en `main` (`648d18b`), revisión del #77 (2026-11-30). El diseño de referencia está en el
+Estado del código tras el #78 (2026-11-30). El diseño de referencia está en el
 [SAD](03-arquitectura/sad.md), los [ADRs](03-arquitectura/adr/README.md) y la
 [arquitectura interna](05-estandares/arquitectura-interna.md).
 
@@ -23,10 +23,9 @@ Estado del código en `main` (`648d18b`), revisión del #77 (2026-11-30). El dis
   `web-speech` como respaldo según la configuración. La sesión también puede activar el respaldo
   ante `AV_SERVER_ERROR` antes del primer fragmento PCM. `MossServerEngine` solicita PCM en streaming
   a `POST /v1/audio/speech` y descubre IDs en `GET /v1/audio/voices`. Cada POST tiene 10 s para
-  recibir la primera muestra PCM completa. Un vencimiento produce `AV_SERVER_ERROR`. Detener o
-  saltar de segmento cancela la solicitud con `AV_ABORTED`. El descubrimiento tiene su propio plazo.
-  Tras la primera muestra PCM, el adaptador espera el resto de la respuesta sin un plazo de
-  inactividad propio (véase el [backlog](backlog.md)).
+  recibir la primera muestra PCM completa y 10 s en cada espera posterior de más PCM. Una muestra
+  completa renueva el plazo. Un vencimiento produce `AV_SERVER_ERROR`. Detener o saltar de segmento
+  cancela la solicitud con `AV_ABORTED`. El descubrimiento tiene su propio plazo.
   Web Speech habla con voces locales de `speechSynthesis` y entrega un fragmento de silencio al
   terminar la locución para avanzar el cursor. La sesión pausa y reanuda la locución nativa.
   Si otro lector toma la cola de síntesis del navegador, se cancela la locución anterior y se

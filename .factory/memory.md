@@ -112,3 +112,5 @@ Agrega entradas cortas y fechadas; no borres las de otros salvo que ya no sean c
 
 - 2026-11-30: #77 confirmó #76 en `main` y reprodujo un caso distinto de #73. `MossServerEngine` desarma el plazo al recibir la primera muestra PCM completa. Con una muestra seguida de una conexión abierta sin datos, la siguiente lectura seguía pendiente a 400 ms con plazo inicial de 100 ms. La cancelación manual devolvió `AV_ABORTED`.
 - 2026-11-30: #77. El ESM alternativo de Vite pesó 31 306 bytes gzip y 24 096 bytes min+gzip. `pnpm size` usa un límite de 60 kB. RNF-PERF-01/12 documentan 15 kB min+gzip. Quedó planificada la medición y el desglose con tsup en un entorno donde funcione el build estándar.
+
+- 2026-11-30: #78. `MossServerEngine` conserva 10 s para la primera muestra PCM y añade otros 10 s por espera de más PCM. Una muestra completa renueva el plazo y una muestra parcial conserva el plazo vigente. El temporizador queda desarmado mientras el consumidor tiene el fragmento. `pcmIdleTimeoutMs` es una opción interna del adaptador. La sesión conserva el cursor al expirar y Play vuelve a crear el mismo tipo de motor.

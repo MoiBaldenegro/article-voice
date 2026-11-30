@@ -25,10 +25,12 @@ Respuesta `200`: **PCM de 16 bits little-endian, mono, 48 kHz**, sin cabecera (`
 streaming si puedes. Sin cookies, sin redirecciones: el motor las rechaza.
 
 El cliente espera hasta **10 segundos por POST** para recibir las cabeceras y la primera muestra
-PCM completa (2 bytes). Al recibirla, el plazo deja de aplicarse. Si vence, el cliente cancela el
-POST. Si la sesión todavía no recibió PCM y permite respaldo, el elemento activa Web Speech y
-emite `article-voice:fallback` con `reason: 'server-synthesis-failed'`. Con `fallback="none"`,
-emite `AV_SERVER_ERROR` y el usuario puede volver a pulsar Reproducir.
+PCM completa (2 bytes). Después, cada espera de más PCM tiene su propio plazo de **10 segundos**.
+Una muestra completa renueva el plazo. Si vence cualquiera de los dos plazos, el cliente cancela
+el POST. Si la sesión todavía no recibió PCM y permite respaldo, el elemento activa Web Speech y
+emite `article-voice:fallback` con `reason: 'server-synthesis-failed'`. Si ya recibió PCM o el
+respaldo está deshabilitado, emite `AV_SERVER_ERROR` y el usuario puede volver a pulsar Reproducir
+para reintentar el segmento con el mismo motor.
 
 **Voces.** El contrato OpenAI no tiene endpoint de voces, así que `article-voice` las descubre con
 `GET /v1/audio/voices`: tu servidor responde `{ "voices": [{ "id": "nathan", "name": "Nathan" }, …] }`

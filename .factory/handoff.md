@@ -1,6 +1,6 @@
 # Handoff
 
-- 2026-11-30 · #77. Revisé `main` (`648d18b`) contra la visión y actualicé `docs/architecture.md` y `docs/backlog.md`. #76 resolvió el traspaso entre lectores y la pausa nativa. Los pendientes de #70 y la actualización de la entrega 0.2.0 conservan sus referencias.
-- `productionReady: false`. Un stream de `moss-server` que deja de enviar datos después de la primera muestra queda pendiente hasta cancelar. También sigue pendiente verificar el tamaño del ESM con el build estándar frente al presupuesto de 15 kB min+gzip. Los dos trabajos están en `.factory/outbox/result.json`.
-- Pasaron 401 pruebas en `pnpm verify`, cinco del publicador, ocho E2E de Chromium y API Extractor. El build estándar falló con «Acceso denegado» al resolver `tsup.config.ts` en el sandbox. Usé Vite para el ESM y tsup para las declaraciones.
-- Siguiente paso. Implementar el plazo de inactividad tras la primera muestra PCM y verificarlo con un servidor HTTP falso que mantenga la conexión abierta.
+- 2026-11-30 · #78. Añadí un plazo de 10 s a las lecturas de `moss-server` posteriores a la primera muestra PCM. El vencimiento cancela el POST con `AV_SERVER_ERROR`. Stop y los saltos conservan `AV_ABORTED`.
+- Las pruebas HTTP comprueban que se cierra la conexión inactiva y que los fragmentos completos renuevan el plazo hasta el cierre normal. Las de sesión comprueban el aviso de error, el cursor y el reintento con `moss-server` cuando ya se recibió PCM.
+- `pnpm verify` pasó con 406 pruebas en 27 suites, tipos, lint y formato. Actualicé la guía operativa, arquitectura y backlog para reflejar el comportamiento.
+- Siguiente paso. La fábrica puede publicar los cambios de #78 tras su verificación. #79 y #77 ya están abiertos y conservan su alcance.
