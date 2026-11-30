@@ -43,6 +43,11 @@ incidentes son versiones rotas, problemas de seguridad o una publicación compro
    **Settings → Actions → General → Workflow permissions** y guardar el cambio. El job `release` ya
    solicita `pull-requests: write`. Al reintentar, confirmar que **Release** termina en verde y que
    **Version Packages** apunta a `main`.
+   Si la publicación devuelve `E404` o `ENEEDAUTH` y el paquete ya existe, un mantenedor del paquete
+   debe revisar **Settings → Trusted Publisher** de `article-voice` en npm. La conexión de GitHub
+   Actions debe usar el propietario `MoiBaldenegro`, el repositorio `article-voice`, el archivo
+   `release.yml`, el entorno `npm-publish` y el permiso **Allow npm publish**. Tras comprobar esos
+   campos, volver a ejecutar Release y confirmar la prueba de humo.
 2. Si falló **después** (tag o release de GitHub), no volver a publicar: completar a mano el tag y el
    release apuntando al commit publicado.
 3. Si npm rechaza por versión ya existente, la versión ya salió: verificar provenance y seguir con el paso 2.
