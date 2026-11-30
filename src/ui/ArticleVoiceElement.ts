@@ -108,6 +108,7 @@ const BaseElement = (
 export class ArticleVoiceElement extends BaseElement {
   static readonly observedAttributes = [
     'for',
+    'target',
     'lang',
     'engine',
     'fallback',
@@ -225,6 +226,12 @@ export class ArticleVoiceElement extends BaseElement {
   }
   set htmlFor(v: string | null) {
     this.#reflect('for', v);
+  }
+  get target(): string | null {
+    return this.getAttribute('target');
+  }
+  set target(v: string | null) {
+    this.#reflect('target', v);
   }
   get engine(): string {
     return this.getAttribute('engine') ?? 'auto';
@@ -531,9 +538,11 @@ export class ArticleVoiceElement extends BaseElement {
       const minWords = this.#option(() => MinWords.from(this.getAttribute('min-words') ?? '120'));
       const rate = this.#option(() => PlaybackRate.from(this.getAttribute('rate') ?? '1'));
       const explicitId = this.getAttribute('for') ?? undefined;
+      const target = this.target;
       const lang = this.getAttribute('lang') || undefined;
       const out = new DetectArticle(this.articleSource).execute({
         ...(explicitId ? { explicitId } : {}),
+        ...(target !== null ? { target } : {}),
         ...(minWords ? { minWords } : {}),
         ...(rate ? { rate } : {}),
         ...(lang ? { language: lang } : {}),
@@ -550,6 +559,7 @@ export class ArticleVoiceElement extends BaseElement {
       this.#emit('article-voice:ready', { article: this.article });
     } catch (error) {
       this.#article = null;
+      this.#durationMs = 0;
       this.#syncUi();
       this.#emit('article-voice:error', toErrorDetail(error));
     }

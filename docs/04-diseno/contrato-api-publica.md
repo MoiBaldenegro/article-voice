@@ -56,6 +56,11 @@
 Un valor inválido emite `AV_INVALID_OPTION` y se usa el valor por defecto: **un atributo mal
 escrito nunca rompe la página.**
 
+Si se indica un ID en `for`, tiene prioridad sobre `target`. En su ausencia, `target` toma la
+primera coincidencia del selector CSS en el documento. Si el selector es válido y no tiene
+coincidencias, el elemento emite `AV_ARTICLE_NOT_FOUND`. Un selector inválido emite
+`AV_INVALID_OPTION` y deja el elemento sin artículo. Cambiar `target` vuelve a detectar el contenido.
+
 ## Propiedades de solo lectura
 
 | Propiedad | Tipo |

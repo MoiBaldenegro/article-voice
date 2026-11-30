@@ -21,6 +21,8 @@ export interface ExtractedArticle {
 export interface ArticleSource {
   /** Candidatos descritos para `ArticleDetector`. */
   candidates(explicitId?: string): ArticleCandidate[];
-  /** Bloques legibles del candidato (llamar tras `candidates()`). */
+  /** Primer candidato que coincide con el selector CSS, si la fuente admite selectores. */
+  selectByCss?(selector: string): ArticleCandidate | undefined;
+  /** Bloques legibles del candidato (llamar tras obtenerlo de la fuente). */
   extract(candidateId: string): ExtractedArticle | undefined;
 }

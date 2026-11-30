@@ -70,3 +70,5 @@ Agrega entradas cortas y fechadas; no borres las de otros salvo que ya no sean c
 - 2026-11-29: #62 confirmó que npm y jsDelivr aún devolvían 404 para la 0.2.0 y Pages mostraba 0.1.0. La comprobación de esa entrega sigue en #60. Para consultar HTTP en el sandbox Windows, `fetch` de Node funcionó cuando Schannel falló con `SEC_E_NO_CREDENTIALS`.
 
 - 2026-11-30: #63. Release usa el registro público por defecto para evitar el `.npmrc` de setup-node con `NODE_AUTH_TOKEN`. Changesets 3.0.3 llama a `pnpm publish` y pnpm 10.8 delega en npm. npm puede devolver E404 al publicar un paquete existente si falla la autorización OIDC. RB-04 enumera la configuración exacta de Trusted Publisher para `release.yml`, incluido el permiso de publicación directa.
+
+- 2026-11-30: #64. `target` usa la primera coincidencia de `querySelector` del documento a través de `ArticleSource.selectByCss`. `for` conserva prioridad. Un selector válido sin coincidencia emite `AV_ARTICLE_NOT_FOUND` con `details.target`. Un selector inválido emite `AV_INVALID_OPTION`. En ambos casos el componente queda sin artículo y no usa la autodetección.

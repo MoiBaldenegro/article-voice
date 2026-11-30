@@ -18,6 +18,86 @@ describe('composición de <article-voice>', () => {
     Reflect.deleteProperty(globalThis, 'SpeechSynthesisUtterance');
   });
 
+  function mountReader(attributes: Record<string, string>): ArticleVoiceElement {
+    defineArticleVoice();
+    document.body.innerHTML = `
+      <article><h2>Artículo automático</h2><p>Este artículo es el único con etiqueta semántica de artículo.</p></article>
+      <section class="entry-content"><h2>Primera entrada</h2><p>Este texto está dentro de la primera entrada que se puede leer.</p></section>
+      <blockquote data-entry="second"><h2>Segunda entrada</h2><p>El selector también encuentra texto en un bloque fuera de los candidatos automáticos.</p></blockquote>
+      <section id="explicit"><h2>Artículo por ID</h2><p>Este es el texto del artículo que se selecciona por su identificador.</p></section>
+    `;
+    const el = document.createElement('article-voice') as ArticleVoiceElement;
+    el.setAttribute('lang', 'es');
+    el.setAttribute('min-words', '10');
+    el.capabilities = {
+      detect: async () => ({
+        webgpu: false,
+        wasmThreads: false,
+        estimatedMemoryMb: undefined,
+        speechSynthesis: true,
+      }),
+    };
+    for (const [name, value] of Object.entries(attributes)) el.setAttribute(name, value);
+    document.body.append(el);
+    return el;
+  }
+
+  it('detecta por selector CSS sin ID y vuelve a detectar cuando cambia el atributo', async () => {
+    const el = mountReader({ target: 'section.entry-content' });
+    await el.ready;
+
+    expect(el.target).toBe('section.entry-content');
+    expect(el.article?.title).toBe('Primera entrada');
+
+    el.target = 'blockquote[data-entry="second"]';
+    expect(el.getAttribute('target')).toBe('blockquote[data-entry="second"]');
+    await el.ready;
+    expect(el.article?.title).toBe('Segunda entrada');
+
+    el.target = null;
+    expect(el.hasAttribute('target')).toBe(false);
+    await el.ready;
+    expect(el.article?.title).toBe('Artículo automático');
+  });
+
+  it.each([
+    { target: '.missing', code: 'AV_ARTICLE_NOT_FOUND', details: { target: '.missing' } },
+    { target: '[', code: 'AV_INVALID_OPTION', details: { name: 'target' } },
+  ])(
+    'emite $code si target es $target y no lee otro artículo',
+    async ({ target, code, details }) => {
+      const el = mountReader({ target: '.entry-content' });
+      await el.ready;
+      expect(el.article).not.toBeNull();
+
+      const errors: CustomEvent[] = [];
+      el.addEventListener('article-voice:error', (e) => errors.push(e as CustomEvent));
+      const createEngine = jest.fn(el.createEngine);
+      el.createEngine = createEngine;
+      el.setAttribute('target', target);
+      await el.ready;
+
+      expect(el.article).toBeNull();
+      expect(errors.map((event) => event.detail)).toMatchObject([{ code, details }]);
+      await expect(el.play()).rejects.toMatchObject({ code: 'AV_ARTICLE_NOT_FOUND' });
+      expect(createEngine).not.toHaveBeenCalled();
+    },
+  );
+
+  it('da prioridad a for y conserva la detección automática al retirar la selección explícita', async () => {
+    const el = mountReader({ for: 'explicit', target: '.entry-content' });
+    await el.ready;
+    expect(el.article?.title).toBe('Artículo por ID');
+
+    el.removeAttribute('target');
+    await el.ready;
+    expect(el.article?.title).toBe('Artículo por ID');
+
+    el.removeAttribute('for');
+    await el.ready;
+    expect(el.article?.title).toBe('Artículo automático');
+  });
+
   it('con un servidor falso caído cae a la voz del sistema y emite el evento', async () => {
     defineArticleVoice();
     const server = createServer();

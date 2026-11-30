@@ -9,8 +9,10 @@ import { MinWords } from '../domain/value-objects/MinWords.js';
 import { PlaybackRate } from '../domain/value-objects/PlaybackRate.js';
 
 export interface DetectArticleInput {
-  /** `for`/`target` explícito. */
+  /** ID explícito (`for`), con prioridad sobre `target`. */
   readonly explicitId?: string;
+  /** Selector CSS explícito, usado cuando no se indica un ID. */
+  readonly target?: string;
   readonly minWords?: MinWords;
   /** Opción `lang`: manda sobre el idioma de la página (RN-10). */
   readonly language?: string;
@@ -37,17 +39,21 @@ export class DetectArticle {
 
   execute(input: DetectArticleInput = {}): DetectArticleOutput {
     const minWords = input.minWords ?? MinWords.of(DEFAULT_MIN_WORDS);
-    const candidates = this.source.candidates(input.explicitId);
+    const target = input.explicitId === undefined ? input.target : undefined;
+    const selected = target === undefined ? undefined : this.source.selectByCss?.(target);
+    const candidates =
+      target === undefined ? this.source.candidates(input.explicitId) : selected ? [selected] : [];
+    const explicitId = selected?.id ?? input.explicitId;
     const result = this.detector.detect({
       candidates,
       minWords,
-      ...(input.explicitId !== undefined ? { explicitId: input.explicitId } : {}),
+      ...(explicitId !== undefined ? { explicitId } : {}),
     });
     if (!result.ok) {
       if (result.code === 'AV_ARTICLE_NOT_FOUND') {
         throw new ResourceNotFoundError(result.code, 'No se encontró el artículo', {
           recoverable: true,
-          details: { explicitId: input.explicitId },
+          details: target === undefined ? { explicitId: input.explicitId } : { target },
         });
       }
       throw new DomainValidationError(result.code, 'El artículo es demasiado corto', {

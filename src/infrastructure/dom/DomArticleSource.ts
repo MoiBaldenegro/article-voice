@@ -4,6 +4,7 @@
 // no retiene nodos del DOM.
 
 import type { ArticleCandidate, BlockRef, TextSpan } from '../../../libs/reader/src/core-api.js';
+import { DomainValidationError } from '../../../libs/reader/src/core-api.js';
 
 export type BlockRole = 'heading' | 'paragraph' | 'list-item' | 'quote';
 
@@ -147,27 +148,47 @@ export class DomArticleSource {
       if (explicit && !els.includes(explicit)) els.push(explicit);
     }
     for (const el of els) {
-      const excluded = this.isExcludedOrInside(el);
-      const raw = excluded ? [] : this.collect(el);
-      const wordCount = raw.reduce((n, b) => n + countWords(b.text), 0);
       const isExplicit = explicitId !== undefined && el.id === explicitId;
-      if (wordCount === 0 && !isExplicit) continue;
-      const id = el.id && !this.candidateEls.has(el.id) ? el.id : `av-c${this.nextCandidate++}`;
-      this.candidateEls.set(id, el);
-      out.push({
-        id,
-        tag: el.tagName.toLowerCase(),
-        wordCount,
-        linkWordCount: raw.reduce((n, b) => n + b.linkWords, 0),
-        paragraphCount: raw.filter((b) => b.role === 'paragraph').length,
-        isArticleBody: el.getAttribute('itemprop') === 'articleBody',
-        excluded,
-      });
+      const candidate = this.describeCandidate(el, isExplicit);
+      if (candidate) out.push(candidate);
     }
     return out;
   }
 
-  /** Extrae los bloques legibles del candidato (llamar tras `candidates()`). */
+  selectByCss(selector: string): ArticleCandidate | undefined {
+    this.candidateEls.clear();
+    let el: Element | null;
+    try {
+      el = this.doc.querySelector(selector);
+    } catch (error) {
+      if (!(error instanceof DOMException) || error.name !== 'SyntaxError') throw error;
+      throw new DomainValidationError('AV_INVALID_OPTION', 'Selector CSS inválido', {
+        details: { name: 'target', reason: 'Selector CSS inválido', value: selector },
+        recoverable: true,
+      });
+    }
+    return el ? this.describeCandidate(el, true) : undefined;
+  }
+
+  private describeCandidate(el: Element, isExplicit: boolean): ArticleCandidate | undefined {
+    const excluded = this.isExcludedOrInside(el);
+    const raw = excluded ? [] : this.collect(el);
+    const wordCount = raw.reduce((n, b) => n + countWords(b.text), 0);
+    if (wordCount === 0 && !isExplicit) return undefined;
+    const id = el.id && !this.candidateEls.has(el.id) ? el.id : `av-c${this.nextCandidate++}`;
+    this.candidateEls.set(id, el);
+    return {
+      id,
+      tag: el.tagName.toLowerCase(),
+      wordCount,
+      linkWordCount: raw.reduce((n, b) => n + b.linkWords, 0),
+      paragraphCount: raw.filter((b) => b.role === 'paragraph').length,
+      isArticleBody: el.getAttribute('itemprop') === 'articleBody',
+      excluded,
+    };
+  }
+
+  /** Extrae los bloques legibles del candidato descrito. */
   extract(candidateId: string): ExtractedArticle | undefined {
     const el = this.candidateEls.get(candidateId);
     if (!el) return undefined;

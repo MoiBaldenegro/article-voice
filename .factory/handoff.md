@@ -1,6 +1,6 @@
 # Handoff
 
-- #63. Quité `registry-url` de Release para evitar que setup-node cree un `.npmrc` con `NODE_AUTH_TOKEN`. Agregué una prueba de regresión para la configuración OIDC y documenté los campos de Trusted Publisher en RB-04.
-- `pnpm verify` pasó 27 suites y 374 pruebas. `pnpm changeset publish-plan` enumeró `article-voice@0.2.0` para `latest`. La versión pública actual en npm es 0.1.0.
-- `pnpm api:check` se detuvo en esbuild por acceso denegado en Windows. La generación aislada de declaraciones completó y el reporte alternativo solo difirió en comentarios de advertencia.
-- Estado `needs-human`. Siguiente paso: un mantenedor del paquete debe confirmar o configurar Trusted Publisher de GitHub Actions para `MoiBaldenegro/article-voice`, archivo `release.yml`, entorno `npm-publish` y permiso **Allow npm publish**. La siguiente ejecución de Release debe verificar la publicación y su prueba de humo.
+- #64 terminado. `<article-voice>` acepta `target` como atributo y propiedad. Usa la primera coincidencia CSS del documento, incluso si el elemento carece de ID. `for` conserva prioridad. Cambiar o retirar `target` vuelve a detectar el contenido.
+- Las pruebas cubren selectores sin ID, cambios de selector, ausencia de coincidencia sin síntesis, selectores inválidos, `for` y autodetección. `pnpm verify` pasó 27 suites y 378 pruebas.
+- API Extractor validó el reporte con declaraciones generadas de forma aislada. El build habitual se detiene en esbuild por acceso denegado al resolver `tsup.config.ts` en el sandbox Windows.
+- Siguiente paso: la fábrica puede publicar los cambios del #64 y ejecutar el build estándar en CI. El trabajo pendiente ya está en los issues abiertos.

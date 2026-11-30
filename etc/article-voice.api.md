@@ -55,6 +55,7 @@ export class ArticleDetector {
 export interface ArticleSource {
     candidates(explicitId?: string): ArticleCandidate[];
     extract(candidateId: string): ExtractedArticle | undefined;
+    selectByCss?(selector: string): ArticleCandidate | undefined;
 }
 
 // @public (undocumented)
@@ -146,6 +147,9 @@ export class ArticleVoiceElement extends BaseElement {
     get state(): ArticleVoiceState;
     // (undocumented)
     stop(): void;
+    // (undocumented)
+    get target(): string | null;
+    set target(v: string | null);
     // (undocumented)
     get voice(): string | null;
     set voice(v: string | null);
@@ -250,6 +254,7 @@ export interface DetectArticleInput {
     readonly minWords?: MinWords;
     // (undocumented)
     readonly rate?: PlaybackRate;
+    readonly target?: string;
     // (undocumented)
     readonly wpm?: number;
 }
