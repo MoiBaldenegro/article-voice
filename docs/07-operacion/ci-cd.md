@@ -60,8 +60,10 @@ un **Trusted Publisher** de GitHub Actions con estos valores exactos:
 
 El entorno `npm-publish` ya existe en GitHub. Release solicita `id-token: write` y usa npm >=11.5.1
 con Node 22.14 o superior. No necesita un token npm ni una sesión local del agente.
-`npm_config_npm_path` apunta al npm actualizado: pnpm 10.8 incluye otra copia de npm y
-Changesets 3 delega la publicación en pnpm; instalar npm globalmente por sí solo no basta.
+`scripts/publish.cjs` publica el tarball verificado directamente con npm actualizado y después
+ejecuta `changeset git-tag`, conservando el reporte que usa la acción para crear el GitHub Release.
+Así evita depender del npm incluido con pnpm. Una versión ya publicada no se publica otra vez;
+un fallo de red o autenticación detiene el proceso antes de crear tags.
 La confianza se configura en npm, no en los secrets de GitHub. Para Nightly se añade otro publisher
 con `nightly.yml`; sigue siendo optativo mediante `NPM_PUBLISH_ENABLED=true`.
 

@@ -28,12 +28,10 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-      - name: Usar npm compatible con OIDC al publicar desde pnpm
-        run: |
-          npm install -g npm@^11.5.1
-          echo "npm_config_npm_path=$(npm root -g)/npm/bin/npm-cli.js" >> "$GITHUB_ENV"
+      - run: npm install -g npm@^11.5.1
       - run: pnpm install --frozen-lockfile
       - run: pnpm verify
+      - run: node --test scripts/publish.test.cjs
       - run: pnpm api:check
       - name: Empaquetar y verificar antes de publicar
         run: pnpm pack --out "$RUNNER_TEMP/article-voice.tgz"
@@ -52,7 +50,7 @@ jobs:
       - uses: changesets/action@v2
         with:
           version-script: pnpm changeset version
-          publish-script: pnpm changeset publish
+          publish-script: node scripts/publish.cjs
           pr-title: 'chore: Version Packages'
           commit-message: 'chore: Version Packages'
           github-token: ${{ secrets.GITHUB_TOKEN }}
