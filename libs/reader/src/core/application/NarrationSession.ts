@@ -18,6 +18,7 @@ export class NarrationSession {
   private unsubscribe: Unsubscribe | undefined;
   private onFinished: (() => void) | undefined;
   private finished = false;
+  private readonly endedWhilePaused = new Set<number>();
   private changeListener: (() => void) | undefined;
 
   constructor(
@@ -62,22 +63,31 @@ export class NarrationSession {
     }
     if (signal.aborted || n.state !== 'preparing') return;
     n.prepared();
-    this.changed();
     this.audio.setRate(n.rate.value);
     this.audio.resume();
+    this.changed();
     void this.pump(n.cursor, signal);
   }
 
   pause(): void {
     this.narration.pause();
+    this.engine.pause?.();
     this.audio.pause();
     this.changed();
   }
 
   resume(): void {
     this.narration.resume();
+    this.engine.resume?.();
     this.audio.resume();
     this.changed();
+    while (
+      this.narration.state === 'playing' &&
+      this.endedWhilePaused.delete(this.narration.cursor)
+    ) {
+      this.handleSegmentEnded(this.narration.cursor);
+    }
+    this.wake();
   }
 
   stop(): void {
@@ -92,6 +102,7 @@ export class NarrationSession {
     n.seek(index);
     this.controller.abort();
     this.controller = new AbortController();
+    this.endedWhilePaused.clear();
     this.audio.clear();
     this.wake();
     this.changed();
@@ -105,13 +116,17 @@ export class NarrationSession {
     this.controller.abort();
     this.unsubscribe?.();
     this.audio.clear();
+    this.endedWhilePaused.clear();
     this.wake();
     this.onFinished?.();
   }
 
   private handleSegmentEnded(index: number): void {
     const n = this.narration;
-    if (this.finished || n.state !== 'playing' || index !== n.cursor) return;
+    if (this.finished) return;
+    // El worklet puede haber enviado el fin justo antes de recibir la pausa.
+    if (n.state === 'paused' && index >= n.cursor) this.endedWhilePaused.add(index);
+    if (n.state !== 'playing' || index !== n.cursor) return;
     n.segmentEnded();
     if ((n.state as NarrationState) === 'stopped') this.finish();
     else this.wake();
@@ -135,9 +150,17 @@ export class NarrationSession {
   }
 
   private async waitWindow(index: number, signal: AbortSignal): Promise<void> {
-    while (!signal.aborted && index - this.narration.cursor > this.lookahead) {
+    while (!signal.aborted && this.outsideWindow(index)) {
       await new Promise<void>((resolve) => this.waiters.push(resolve));
     }
+  }
+
+  private outsideWindow(index: number): boolean {
+    const n = this.narration;
+    if (this.engine.kind.value === 'web-speech') {
+      return n.state === 'paused' || index > n.cursor;
+    }
+    return index - n.cursor > this.lookahead;
   }
 
   private async pump(from: number, signal: AbortSignal): Promise<void> {

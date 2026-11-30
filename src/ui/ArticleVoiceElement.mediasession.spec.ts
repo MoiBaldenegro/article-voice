@@ -142,4 +142,28 @@ describe('<article-voice> Media Session', () => {
     expect(el.state).toBe('playing');
     el.remove();
   });
+
+  it('transfiere los controles multimedia al lector que reanuda', async () => {
+    const { session, handlers } = fakeSession();
+    const first = make(session);
+    const second = make(session);
+    document.body.append(first, second);
+    try {
+      await first.play();
+      await second.play();
+      expect(first.state).toBe('paused');
+      expect(second.state).toBe('playing');
+
+      await first.play();
+      expect(second.state).toBe('paused');
+      second.remove();
+      expect(session.playbackState).toBe('playing');
+      handlers.get('pause')?.();
+      expect(first.state).toBe('paused');
+      expect(session.playbackState).toBe('paused');
+    } finally {
+      first.remove();
+      second.remove();
+    }
+  });
 });

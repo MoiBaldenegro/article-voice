@@ -202,9 +202,13 @@ describe('WebSpeechEngine', () => {
 
   it('dispose cancela la voz en curso', async () => {
     const s = new FakeSynthesis();
+    s.autoEnd = 'none';
     const e = make(s);
     await e.prepare();
+    const chunks = e.synthesize('Hola.', VoiceId.of('sabina-es-mx'));
+    const pending = chunks[Symbol.asyncIterator]().next();
     e.dispose();
+    await expect(pending).rejects.toMatchObject({ code: 'AV_ABORTED' });
     expect(s.cancelled).toBe(1);
   });
 });

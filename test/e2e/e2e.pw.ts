@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import type { ArticleVoiceElement } from '../../libs/reader/src/index.js';
 
 type Recorded = { type: string; detail: unknown; id: string };
 
@@ -70,6 +71,150 @@ test('pause, resume y stop', async ({ page }) => {
     .filter((e) => e.type === 'statechange')
     .map((e) => (e.detail as { state: string }).state);
   expect(states).toEqual(expect.arrayContaining(['playing', 'paused', 'idle']));
+});
+
+async function setupReaders(page: Page, engine: 'moss-server' | 'web-speech'): Promise<void> {
+  await page.evaluate(async (kind) => {
+    const a = document.querySelector<ArticleVoiceElement>('#av')!;
+    const b = document.createElement('article-voice') as ArticleVoiceElement;
+    b.id = 'av-b';
+    b.setAttribute('for', 'post-b');
+    b.setAttribute('min-words', '5');
+    for (const reader of [a, b]) {
+      reader.setAttribute('server-url', 'http://localhost:4177/handoff');
+      reader.setAttribute('engine', kind);
+    }
+    a.after(b);
+    await Promise.all([a.ready, b.ready]);
+  }, engine);
+}
+
+test('transfiere el audio PCM en ambos sentidos y conserva el segmento', async ({ page }) => {
+  await page.addInitScript(() => {
+    const analysers: AnalyserNode[] = [];
+    Object.assign(window, { analysers });
+    const Original = window.AudioWorkletNode;
+    window.AudioWorkletNode = class extends Original {
+      constructor(context: BaseAudioContext, name: string, options?: AudioWorkletNodeOptions) {
+        super(context, name, options);
+        const analyser = context.createAnalyser();
+        analysers.push(analyser);
+        this.connect(analyser);
+      }
+    };
+  });
+  await page.reload();
+  await page.waitForFunction(() => customElements.get('article-voice') !== undefined);
+  await setupReaders(page, 'moss-server');
+
+  const state = (id: string) => page.locator(root(id));
+  const play = (id: string) => page.locator(button(id, 'play')).click();
+  const progress = page.locator('#av [part="progress"]');
+  const peak = (index: number) =>
+    page.evaluate((i) => {
+      const { analysers } = window as unknown as { analysers: AnalyserNode[] };
+      const analyser = analysers[i];
+      if (!analyser) return null;
+      const samples = new Float32Array(analyser.fftSize);
+      analyser.getFloatTimeDomainData(samples);
+      return Math.max(...samples.map(Math.abs));
+    }, index);
+
+  await play('av');
+  await expect.poll(() => peak(0)).toBeGreaterThan(0.1);
+  await expect(progress).toHaveText(/^2\//);
+
+  await play('av-b');
+  await expect(state('av')).toHaveAttribute('data-state', 'paused');
+  await expect(state('av-b')).toHaveAttribute('data-state', 'playing');
+  const segment = await progress.innerText();
+  expect(segment).toMatch(/^2\//);
+  await expect.poll(() => peak(1)).toBeGreaterThan(0.1);
+  await expect.poll(() => peak(0)).toBe(0);
+  await expect(progress).toHaveText(segment);
+
+  await play('av');
+  await expect(state('av-b')).toHaveAttribute('data-state', 'paused');
+  await expect(state('av')).toHaveAttribute('data-state', 'playing');
+  await expect(progress).toHaveText(segment);
+  await expect.poll(() => peak(0)).toBeGreaterThan(0.1);
+  await expect.poll(() => peak(1)).toBe(0);
+});
+
+test('transfiere la cola nativa de Web Speech sin cancelar al nuevo lector al detener el anterior', async ({
+  page,
+}) => {
+  await page.evaluate(() => {
+    let current: SpeechSynthesisUtterance | undefined;
+    const calls: string[] = [];
+    Object.assign(window, { speechCalls: calls });
+    Object.defineProperty(window, 'speechSynthesis', {
+      value: {
+        paused: false,
+        getVoices: () => [
+          { name: 'Local', voiceURI: 'local', lang: 'es', localService: true, default: true },
+        ],
+        speak(utterance: SpeechSynthesisUtterance) {
+          if (current || this.paused) throw new Error('La cola nativa está ocupada o pausada');
+          current = utterance;
+          calls.push(utterance.text);
+        },
+        pause() {
+          this.paused = true;
+          calls.push('pause');
+        },
+        resume() {
+          this.paused = false;
+          calls.push('resume');
+        },
+        cancel() {
+          current = undefined;
+          calls.push('cancel');
+        },
+      },
+    });
+    // El adaptador solo necesita los campos de la locución. Chromium valida el tipo de voice
+    // cuando se usa su constructor nativo, incluso con speechSynthesis sustituido.
+    window.SpeechSynthesisUtterance = class {
+      constructor(readonly text: string) {}
+    } as typeof SpeechSynthesisUtterance;
+  });
+  await setupReaders(page, 'web-speech');
+  const calls = () =>
+    page.evaluate(() => (window as unknown as { speechCalls: string[] }).speechCalls);
+
+  await page.locator(button('av', 'play')).click();
+  await expect.poll(calls).toEqual([expect.stringContaining('Primera frase')]);
+  const [first] = await calls();
+  await page.locator(button('av', 'pause')).click();
+  await page.locator(button('av', 'play')).click();
+  await expect.poll(calls).toEqual([first, 'pause', 'resume']);
+
+  await page.locator(button('av-b', 'play')).click();
+  await expect(page.locator(root('av'))).toHaveAttribute('data-state', 'paused');
+  await expect(page.locator(root('av-b'))).toHaveAttribute('data-state', 'playing');
+  await expect
+    .poll(calls)
+    .toEqual([
+      first,
+      'pause',
+      'resume',
+      'pause',
+      'cancel',
+      'resume',
+      expect.stringContaining('segundo artículo'),
+    ]);
+  const afterHandoff = await calls();
+  await page.locator(button('av', 'play')).click();
+  await expect(page.locator(root('av'))).toHaveAttribute('data-state', 'playing');
+  await expect(page.locator(root('av-b'))).toHaveAttribute('data-state', 'paused');
+  const resumed = [...afterHandoff, 'pause', 'cancel', 'resume', first];
+  await expect.poll(calls).toEqual(resumed);
+
+  await page.locator(button('av-b', 'stop')).click();
+  await expect(page.locator(root('av-b'))).toHaveAttribute('data-state', 'idle');
+  await expect(page.locator(root('av'))).toHaveAttribute('data-state', 'playing');
+  expect(await calls()).toEqual(resumed);
 });
 
 /** Texto resaltado en la página (CSS Custom Highlight API) por el elemento. */

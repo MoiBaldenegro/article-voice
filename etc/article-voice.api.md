@@ -649,7 +649,9 @@ export interface SpeechEngine {
     dispose(): void;
     // (undocumented)
     readonly kind: EngineKind;
+    pause?(): void;
     prepare(signal?: AbortSignal): Promise<void>;
+    resume?(): void;
     synthesize(text: string, voice: VoiceId, signal?: AbortSignal): AsyncIterable<AudioChunk>;
     voices(): readonly VoiceId[];
 }

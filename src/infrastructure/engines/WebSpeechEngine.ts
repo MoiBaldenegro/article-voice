@@ -32,6 +32,9 @@ export interface SpeechSynthesisLike {
   getVoices(): SystemVoice[];
   speak(utterance: UtteranceLike): void;
   cancel(): void;
+  readonly paused?: boolean;
+  pause?(): void;
+  resume?(): void;
   addEventListener?(type: 'voiceschanged', listener: () => void): void;
   removeEventListener?(type: 'voiceschanged', listener: () => void): void;
 }
@@ -82,6 +85,7 @@ function slug(voice: SystemVoice): string {
 }
 
 export class WebSpeechEngine implements SpeechEngine {
+  private static readonly owners = new WeakMap<SpeechSynthesisLike, () => void>();
   readonly kind = EngineKind.of('web-speech');
   private readonly synthesis: SpeechSynthesisLike | undefined;
   private readonly createUtterance: (text: string) => UtteranceLike;
@@ -91,6 +95,9 @@ export class WebSpeechEngine implements SpeechEngine {
   private readonly byId = new Map<string, SystemVoice>();
   private ready = false;
   private disposed = false;
+  private paused = false;
+  private cancelUtterance: (() => void) | undefined;
+  private readonly pauseWaiters = new Set<() => void>();
 
   constructor(options: WebSpeechEngineOptions = {}) {
     this.synthesis =
@@ -155,25 +162,80 @@ export class WebSpeechEngine implements SpeechEngine {
     const systemVoice = this.byId.get(voice.value);
     if (!systemVoice) throw this.unavailable(`Voz del sistema desconocida: ${voice.value}`);
 
-    await new Promise<void>((resolve, reject) => {
+    for (;;) {
+      while (this.paused && !this.disposed && !signal?.aborted) {
+        await new Promise<void>((resolve) => {
+          const wake = (): void => {
+            this.pauseWaiters.delete(wake);
+            signal?.removeEventListener('abort', wake);
+            resolve();
+          };
+          this.pauseWaiters.add(wake);
+          signal?.addEventListener('abort', wake, { once: true });
+        });
+      }
+      if (this.disposed || signal?.aborted) throw aborted();
+      if (await this.speak(synthesis, text, systemVoice, signal)) break;
+    }
+    if (this.disposed || signal?.aborted) throw aborted();
+    yield SILENCE;
+  }
+
+  pause(): void {
+    this.paused = true;
+    if (this.cancelUtterance) this.synthesis?.pause?.();
+  }
+
+  resume(): void {
+    this.paused = false;
+    if (this.cancelUtterance) this.synthesis?.resume?.();
+    for (const wake of this.pauseWaiters) wake();
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    this.ready = false;
+    this.cancelUtterance?.();
+    for (const wake of this.pauseWaiters) wake();
+  }
+
+  private speak(
+    synthesis: SpeechSynthesisLike,
+    text: string,
+    systemVoice: SystemVoice,
+    signal?: AbortSignal,
+  ): Promise<boolean> {
+    // La cola nativa es global. Si toma el turno otro lector, cancela la locución anterior
+    // y deja que su motor la vuelva a encolar al reanudar ese segmento.
+    const owners = WebSpeechEngine.owners;
+    owners.get(synthesis)?.();
+    return new Promise<boolean>((resolve, reject) => {
       const utterance = this.createUtterance(text);
       utterance.voice = systemVoice;
       utterance.lang = systemVoice.lang;
       utterance.rate = this.rate;
-      const onAbort = (): void => {
+      let settled = false;
+      const cancel = (error?: Error): void => {
+        finish(false, error);
         synthesis.cancel();
-        finish(aborted());
       };
-      const finish = (error?: Error): void => {
+      const interrupt = (): void => cancel(this.paused ? undefined : aborted());
+      const onAbort = (): void => cancel(aborted());
+      const finish = (completed: boolean, error?: Error): void => {
+        if (settled) return;
+        settled = true;
+        owners.delete(synthesis);
+        this.cancelUtterance = undefined;
         signal?.removeEventListener('abort', onAbort);
         utterance.onend = null;
         utterance.onerror = null;
         if (error) reject(error);
-        else resolve();
+        else resolve(completed);
       };
-      utterance.onend = () => finish();
+      utterance.onend = () => finish(true);
       utterance.onerror = (event) =>
         finish(
+          false,
           event.error === 'canceled' || event.error === 'interrupted'
             ? aborted()
             : new SynthesisError('AV_SYNTHESIS_FAILED', 'La voz del sistema falló', {
@@ -182,16 +244,15 @@ export class WebSpeechEngine implements SpeechEngine {
               }),
         );
       signal?.addEventListener('abort', onAbort, { once: true });
-      synthesis.speak(utterance);
+      this.cancelUtterance = onAbort;
+      owners.set(synthesis, interrupt);
+      try {
+        if (synthesis.paused) synthesis.resume?.();
+        synthesis.speak(utterance);
+      } catch (error) {
+        finish(false, error instanceof Error ? error : new Error(String(error)));
+      }
     });
-    if (this.disposed) throw aborted();
-    yield SILENCE;
-  }
-
-  dispose(): void {
-    this.disposed = true;
-    this.ready = false;
-    this.synthesis?.cancel();
   }
 
   private waitForVoices(

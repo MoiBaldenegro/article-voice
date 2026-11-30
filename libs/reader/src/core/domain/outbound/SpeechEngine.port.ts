@@ -15,5 +15,9 @@ export interface SpeechEngine {
   voices(): readonly VoiceId[];
   /** Sintetiza un segmento. Requiere `prepare()`. Rechaza con AV_ABORTED si se cancela. */
   synthesize(text: string, voice: VoiceId, signal?: AbortSignal): AsyncIterable<AudioChunk>;
+  /** Control opcional para motores que reproducen audio directamente. */
+  pause?(): void;
+  /** Reanuda la reproducción del motor si estaba pausada. */
+  resume?(): void;
   dispose(): void;
 }

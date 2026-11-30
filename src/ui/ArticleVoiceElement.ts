@@ -147,6 +147,9 @@ export class ArticleVoiceElement extends BaseElement {
   /** Media Session (teclas multimedia, pantalla de bloqueo); por defecto `navigator.mediaSession`. */
   mediaSession: MediaSessionLike | null | undefined;
 
+  static readonly #playingByDocument = new WeakMap<Document, ArticleVoiceElement>();
+  static readonly #mediaOwners = new WeakMap<MediaSessionLike, ArticleVoiceElement>();
+
   readonly #registry = new NarrationRegistry();
   #active: ActiveEngine | null = null;
   #article: Article | null = null;
@@ -180,7 +183,6 @@ export class ArticleVoiceElement extends BaseElement {
   #prefVoice: string | undefined;
   #errorCode: string | undefined;
   #announced: ArticleVoiceState | null = null;
-  #mediaOwned = false;
 
   /** Resuelve cuando termina la selección de motor y la detección en curso (útil en pruebas). */
   ready: Promise<void> = Promise.resolve();
@@ -332,6 +334,7 @@ export class ArticleVoiceElement extends BaseElement {
     this.#highlighted = -1;
     this.highlighter?.clear();
     this.#syncMediaSession('idle');
+    this.#releasePlayback();
   }
 
   attributeChangedCallback(name: string, oldValue: string | null, value: string | null): void {
@@ -356,10 +359,14 @@ export class ArticleVoiceElement extends BaseElement {
     await this.ready;
     const session = this.#session;
     if (session && !session.isFinished) {
-      if (this.#state === 'paused')
-        this.#safeThrow(() => new ResumeNarration(this.#registry).execute());
+      if (this.#state === 'paused') {
+        this.#claimPlayback();
+        if (!session.isFinished)
+          this.#safeThrow(() => new ResumeNarration(this.#registry).execute());
+      }
       return;
     }
+    if (this.#state === 'preparing') return;
     try {
       await this.#startNarration();
     } catch (error) {
@@ -654,6 +661,7 @@ export class ArticleVoiceElement extends BaseElement {
     let engine = primary;
     let serverDeliveredAudio = false;
     let localVoice: VoiceId | undefined;
+    let paused = false;
     const switchToLocal = async (signal?: AbortSignal): Promise<boolean> => {
       const local = createEngine({ ...request, kind: 'web-speech' });
       try {
@@ -663,6 +671,7 @@ export class ArticleVoiceElement extends BaseElement {
         localVoice = this.#chooseNarrationVoice(voices);
         primary.dispose();
         engine = local;
+        if (paused) local.pause?.();
         this.#active = { kind: 'web-speech', fallback: true };
         this.#syncVoices(voices.map((v) => v.value));
         this.#syncUi();
@@ -683,6 +692,14 @@ export class ArticleVoiceElement extends BaseElement {
       },
       prepare: (signal) => engine.prepare(signal),
       voices: () => engine.voices(),
+      pause: () => {
+        paused = true;
+        engine.pause?.();
+      },
+      resume: () => {
+        paused = false;
+        engine.resume?.();
+      },
       dispose: () => engine.dispose(),
       async *synthesize(text, voice, signal) {
         if (engine !== primary) {
@@ -726,6 +743,8 @@ export class ArticleVoiceElement extends BaseElement {
   #onSessionChange(): void {
     const n = this.#narration;
     if (!n) return;
+    if (n.state === 'playing') this.#claimPlayback();
+    if (n.state === 'stopped' || n.state === 'error') this.#releasePlayback();
     let state: ArticleVoiceState;
     switch (n.state) {
       case 'idle':
@@ -751,6 +770,19 @@ export class ArticleVoiceElement extends BaseElement {
     this.#syncHighlight(state);
     this.#setState(state);
     if (state === 'ended') this.#emit('article-voice:ended', {});
+  }
+
+  #claimPlayback(): void {
+    const owners = ArticleVoiceElement.#playingByDocument;
+    const previous = owners.get(this.ownerDocument);
+    if (previous === this) return;
+    owners.set(this.ownerDocument, this);
+    previous?.pause();
+  }
+
+  #releasePlayback(): void {
+    const owners = ArticleVoiceElement.#playingByDocument;
+    if (owners.get(this.ownerDocument) === this) owners.delete(this.ownerDocument);
   }
 
   #syncHighlight(state: ArticleVoiceState): void {
@@ -789,19 +821,21 @@ export class ArticleVoiceElement extends BaseElement {
           ? (navigator.mediaSession as unknown as MediaSessionLike)
           : null;
     if (!session) return;
-    const active = state === 'playing' || state === 'paused';
+    const owners = ArticleVoiceElement.#mediaOwners;
+    const ownsSession = owners.get(session) === this;
     try {
-      if (!active) {
-        if (this.#mediaOwned) {
-          this.#mediaOwned = false;
+      if (state !== 'playing' && state !== 'paused') {
+        if (ownsSession) {
+          owners.delete(session);
           session.metadata = null;
           session.playbackState = 'none';
           for (const a of MEDIA_ACTIONS) session.setActionHandler(a, null);
         }
         return;
       }
-      if (!this.#mediaOwned) {
-        this.#mediaOwned = true;
+      if (!ownsSession) {
+        if (state === 'paused') return;
+        owners.set(session, this);
         const title =
           this.#article?.title || (typeof document !== 'undefined' ? document.title : '');
         if (typeof MediaMetadata !== 'undefined') {

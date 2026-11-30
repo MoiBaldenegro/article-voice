@@ -107,3 +107,5 @@ Agrega entradas cortas y fechadas; no borres las de otros salvo que ya no sean c
 
 - 2026-11-30: #75 reprodujo RF-25/RN-09 con Chromium y PCM simulado. Dos lectores quedan en `playing` porque cada `ArticleVoiceElement` posee su propio `NarrationRegistry`. El traspaso debe conservar la narración pausada. Para Web Speech se apoya en la pausa nativa ya planificada en #70.
 - 2026-11-30: #75 confirmó HTTP 200 para las URL exactas del tarball 0.2.0 y del módulo en jsDelivr. npm indica `latest=0.2.0`. Pages y el snippet del README aún apuntan a 0.1.0. La actualización corresponde a la entrega ya registrada.
+
+- 2026-11-30: #76. Cada lector conserva su registro y el turno de reproducción se coordina por documento. Web Speech pausa su locución nativa. Si otro lector usa el mismo `speechSynthesis`, se cancela la locución anterior y se reencola su segmento al reanudar. Solo el dueño de la locución puede cancelarla. Media Session cambia de dueño junto con la reproducción.

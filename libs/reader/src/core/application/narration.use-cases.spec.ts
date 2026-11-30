@@ -219,6 +219,21 @@ describe('Pause / Resume / Stop', () => {
     expect(s.audio.paused).toBe(false);
   });
 
+  it('procesa al reanudar los fines de segmento que llegaron durante la pausa', async () => {
+    const s = setup();
+    const subscription = jest.spyOn(s.audio, 'onSegmentEnded');
+    const n = make();
+    await s.play.execute(n);
+    await flush();
+    const notifyEnded = subscription.mock.calls[0]![0];
+    s.pause.execute();
+    notifyEnded(0);
+    notifyEnded(1);
+    expect(n.cursor).toBe(0);
+    s.resume.execute();
+    expect(n.cursor).toBe(2);
+  });
+
   it('stop descarta el audio, libera el registro y permite otra narración', async () => {
     const s = setup();
     const n = make();

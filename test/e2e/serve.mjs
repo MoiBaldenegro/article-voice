@@ -8,9 +8,8 @@ import { fileURLToPath, URL } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '../..');
 
-/** PCM 16-bit LE mono a 48 kHz: un tono de 0,25 s por petición. */
-function pcm() {
-  const n = 12000;
+/** PCM 16-bit LE mono a 48 kHz. */
+function pcm(n = 12000) {
   const buf = Buffer.alloc(n * 2);
   for (let i = 0; i < n; i++) {
     buf.writeInt16LE(Math.round(Math.sin((2 * Math.PI * 440 * i) / 48000) * 8000), i * 2);
@@ -27,12 +26,15 @@ const cors = {
 let speechRequests = 0;
 createServer((req, res) => {
   const { pathname } = new URL(req.url, 'http://x');
+  const handoff = pathname === '/handoff/v1/audio/speech';
   if (req.method === 'OPTIONS') return res.writeHead(204, cors).end();
-  if (pathname === '/v1/audio/speech' && req.method === 'POST') {
+  if ((handoff || pathname === '/v1/audio/speech') && req.method === 'POST') {
     speechRequests++;
     req.resume();
     return req.on('end', () =>
-      res.writeHead(200, { ...cors, 'content-type': 'audio/pcm' }).end(pcm()),
+      res
+        .writeHead(200, { ...cors, 'content-type': 'audio/pcm' })
+        .end(pcm(handoff ? 96000 : 12000)),
     );
   }
   if (pathname === '/__count') return res.writeHead(200, cors).end(String(speechRequests));
