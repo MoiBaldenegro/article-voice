@@ -1,6 +1,6 @@
 # Arquitectura
 
-Estado del código en main, revisión del #70 (2026-11-30). El diseño de referencia está en el
+Estado del código en `main`, revisión del #72 (2026-11-30). El diseño de referencia está en el
 [SAD](03-arquitectura/sad.md), los [ADRs](03-arquitectura/adr/README.md) y la
 [arquitectura interna](05-estandares/arquitectura-interna.md).
 
@@ -18,9 +18,11 @@ Estado del código en main, revisión del #70 (2026-11-30). El diseño de refere
   al elegir motor. La composición inyecta estos adaptadores y los motores.
 - **Motores.** `auto` selecciona `moss-server` si responde el servidor configurado y emplea
   `web-speech` como respaldo según la configuración. La sesión también puede activar el respaldo
-  ante `AV_SERVER_ERROR` antes del primer fragmento PCM. El servidor transmite PCM desde
-  `POST /v1/audio/speech` y descubre IDs en `GET /v1/audio/voices`. Web Speech habla con voces locales
-  de `speechSynthesis` y entrega un fragmento de silencio al terminar la locución para avanzar el
+  ante `AV_SERVER_ERROR` antes del primer fragmento PCM. `MossServerEngine` solicita PCM en streaming
+  a `POST /v1/audio/speech` y descubre IDs en `GET /v1/audio/voices`. El descubrimiento tiene un plazo
+  propio. Para el POST, la sesión puede cancelar la solicitud al detenerse o al saltar de segmento.
+  Web Speech habla con voces locales de `speechSynthesis` y entrega un fragmento de silencio al
+  terminar la locución para avanzar el
   cursor. El runtime experimental de MOSS en navegador vive en `spikes/`. Cuando se solicita en el
   elemento distribuido, este informa el uso de Web Speech si puede activar el respaldo, o emite
   `AV_ENGINE_UNAVAILABLE` con `fallback="none"`.
@@ -42,7 +44,7 @@ y ESLint, Prettier, API Extractor, publint, ATTW y size-limit verifican código 
 | `examples/`, `scripts/moss-e2e/` | Ejemplos HTML/React/Astro, servidor de referencia y prueba con MOSS real. |
 | `docs/04-diseno/ui/landing/`, `scripts/build-landing.sh` | Fuente y construcción de la demo estática. |
 | `spikes/t000-moss-browser/` | Prototipo con ONNX Runtime Web y mediciones del motor en navegador. |
-| `.github/workflows/` | CI, Release con Changesets y tarball para publicación manual, Nightly opt-in con npm Trusted Publishing y Pages. |
+| `.github/workflows/`, `scripts/publish.cjs` | CI, Release con Changesets y publicación automática con npm Trusted Publishing, Nightly opt-in y Pages. |
 
 ## Cómo correr y probar
 
@@ -67,8 +69,9 @@ Para sintetizar con un servidor propio, sigue la [guía de moss-server](07-opera
 que incluye el arranque del servidor y las dependencias de `pnpm test:moss-real`. La demo estática
 se genera con `sh scripts/build-landing.sh _site`; se abre `_site/index.html` en el navegador.
 
-Release se ejecuta en main y guarda un tarball tras comprobar que npm puede instalarlo y Node puede
-importarlo. Un mantenedor con permisos publica el artefacto en npm. Pages espera un Release exitoso,
-verifica en jsDelivr el módulo fijado en el snippet antes de desplegar y prueba la URL publicada
-después del despliegue. Consulta el
+Release se ejecuta en `main`, guarda el tarball tras comprobar que npm puede instalarlo y Node puede
+importarlo, y usa `scripts/publish.cjs` para publicar las versiones ausentes con npm y OIDC. El
+publicador tiene pruebas propias con `node --test scripts/publish.test.cjs`. Pages se activa tras un
+Release exitoso o manualmente, verifica en jsDelivr el módulo fijado en el snippet y prueba la URL
+publicada después del despliegue. Consulta el [pipeline de CI/CD](07-operacion/ci-cd.md), el
 [runbook de publicación](07-operacion/runbooks.md) y el [estado de la entrega](backlog.md).
