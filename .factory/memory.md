@@ -176,3 +176,4 @@ Agrega entradas cortas y fechadas; no borres las de otros salvo que ya no sean c
   procesador y libera los recursos si falla con `AV_AUDIO_BLOCKED`. La regresión sirve
   un 503 condicionado por cookie porque Playwright no intercepta la petición de
   AudioWorklet en Chromium. Se midieron 14 999 B min+gzip hasta `article-voice:ready`.
+- 2026-12-01 · #98. `pages.yml` reintenta `actions/deploy-pages` hasta 3 veces (esperas de 15 s y 45 s) sin volver a subir el artefacto, por el fallo intermitente de GitHub al listar el artefacto recién subido (actions/deploy-pages#451). El último intento decide el job; `environment.url` y la verificación usan el `page_url` del intento que tuvo éxito. No sirve esperar consultando el REST de artefactos: deploy-pages lista en otro servicio (Twirp) y las vistas no coinciden.

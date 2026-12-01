@@ -45,6 +45,18 @@ flowchart LR
   También se puede reintentar con **Run workflow** en `main`.
 - Pages se ejecuta tras un Release exitoso y exige que jsDelivr sirva el módulo fijado en el snippet.
 
+### Landing (GitHub Pages) y el artefacto intermitente
+
+`pages.yml` sube el artefacto con un nombre por intento (`github-pages-<intento>`) para que
+re-ejecutar no deje dos artefactos con el mismo nombre. GitHub tarda en exponer un artefacto
+recién subido en su servicio de resultados, así que `actions/deploy-pages` puede responder
+«No artifacts named … were found» justo después de una subida correcta
+([actions/deploy-pages#451](https://github.com/actions/deploy-pages/issues/451)). Por eso el
+despliegue se reintenta hasta tres veces (15 s y 45 s de espera entre intentos) **sin volver a
+subir el artefacto**; el último intento decide el resultado del job. No añadir `continue-on-error`
+al último intento, ni reintentar subiendo el artefacto otra vez: eso dejaría dos artefactos con
+el mismo nombre y el despliegue fallaría igual.
+
 ## Configuración única de npm Trusted Publishing
 
 En <https://www.npmjs.com/package/article-voice/access>, un administrador del paquete debe añadir

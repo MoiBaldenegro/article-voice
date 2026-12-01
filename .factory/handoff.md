@@ -1,13 +1,13 @@
 # Handoff
 
-- 2026-12-01 · #96 completado. El build publica `dist/playbackProcessor.js` junto a los
-  módulos ESM. Play espera a que el AudioWorklet esté listo antes de iniciar la síntesis.
-  Un fallo de carga libera el motor y el contexto, emite `AV_AUDIO_BLOCKED` y permite
-  reintentar desde el botón del lector.
-- Pasaron `pnpm verify` (411 pruebas en 29 suites), API Extractor y las suites Chromium
-  de E2E (18), paquete (3) y audio (2). El build estándar se ejecutó desde una copia en
-  `temp/issue-96` con `subst` por el error de acceso de esbuild en Windows. Las suites
-  Chromium usaron los servidores del repo con un arnés local que los cierra en `finally`.
-  La carga hasta `article-voice:ready` midió 14 999 B min+gzip.
-- Siguiente paso: la fábrica puede correr los comandos de CI y publicar el cambio de #96.
-  `productionReady` sigue en `false` por los pendientes ya registrados en #70.
+- 2026-12-01 · #98 completado. `pages.yml` reintenta el despliegue de Pages tras el fallo
+  intermitente «No artifacts named github-pages-<intento> were found» (actions/deploy-pages#451):
+  sube el artefacto una sola vez y reintenta `actions/deploy-pages` con esperas de 15 s y 45 s;
+  el último intento decide el resultado. La verificación y `environment.url` usan el `page_url`
+  del intento que triunfe.
+- Validación: `actionlint` (v1.7.12) sin errores sobre `pages.yml` y el YAML parsea. No se tocó
+  código ni tests; el árbol solo cambia `.github/workflows/pages.yml` y
+  `docs/07-operacion/ci-cd.md`.
+- Siguiente paso: la fábrica publica; al volver a ejecutarse Landing, el despliegue debe
+  recuperarse aunque el servicio de artefactos tarde en exponer el artefacto. `productionReady`
+  sigue en `false` por los pendientes de #70.
