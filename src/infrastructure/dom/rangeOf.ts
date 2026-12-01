@@ -1,28 +1,33 @@
 import type { TextSpan } from '../../../libs/reader/src/core-api.js';
 import type { DomArticleSource } from './DomArticleSource.js';
 
-/** Convierte los offsets del texto extraído en un rango del DOM, sin mutarlo. */
-export function rangeOf(source: DomArticleSource, span: TextSpan): Range | undefined {
+/** Convierte los offsets del texto extraído en rangos del DOM, separados por nodos excluidos. */
+export function rangeOf(source: DomArticleSource, span: TextSpan): Range[] | undefined {
   const [index, group] = span.block.split(':').map(Number);
   if (index === undefined || group === undefined) return undefined;
   const el = source.resolve(index);
   if (!el?.isConnected) return undefined;
-  const pieces: { node: Text; start: number; end: number }[] = [];
+  const pieces: { node: Text; start: number; end: number; run: number }[] = [];
   let raw = '';
   let current = 0;
+  let run = 0;
   const visit = (node: Node): void => {
     if (current > group) return;
     if (node.nodeType === 3) {
       if (current !== group) return;
-      const t = node.textContent ?? '';
-      pieces.push({ node: node as Text, start: raw.length, end: raw.length + t.length });
+      const t = (node as Text).data;
+      if (!t) return;
+      pieces.push({ node: node as Text, start: raw.length, end: raw.length + t.length, run });
       raw += t;
       return;
     }
     if (node.nodeType !== 1) return;
     const child = node as Element;
     const tag = source.inlineTag(child);
-    if (tag === undefined) return;
+    if (tag === undefined) {
+      run++;
+      return;
+    }
     if (tag === '') {
       current++;
       return;
@@ -54,11 +59,21 @@ export function rangeOf(source: DomArticleSource, span: TextSpan): Range | undef
   const last = normToRaw[span.end - 1];
   if (first === undefined || last === undefined) return undefined;
 
-  const a = pieces.find((p) => first >= p.start && first < p.end);
-  const b = pieces.find((p) => last >= p.start && last < p.end);
-  if (!a || !b) return undefined;
-  const range = el.ownerDocument.createRange();
-  range.setStart(a.node, first - a.start);
-  range.setEnd(b.node, last + 1 - b.start);
-  return range;
+  const start = pieces.findIndex((p) => first >= p.start && first < p.end);
+  const end = pieces.findIndex((p) => last >= p.start && last < p.end);
+  if (start < 0 || end < start) return undefined;
+
+  const ranges: Range[] = [];
+  let range: Range | undefined;
+  let previousRun = -1;
+  for (const piece of pieces.slice(start, end + 1)) {
+    if (!range || piece.run !== previousRun) {
+      range = el.ownerDocument.createRange();
+      range.setStart(piece.node, Math.max(first, piece.start) - piece.start);
+      ranges.push(range);
+      previousRun = piece.run;
+    }
+    range.setEnd(piece.node, Math.min(last + 1, piece.end) - piece.start);
+  }
+  return ranges;
 }

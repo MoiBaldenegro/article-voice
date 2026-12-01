@@ -10,7 +10,7 @@ export const SCROLL_IDLE_MS = 5000;
 
 /** Lo que el adaptador necesita de la fuente del artículo. */
 export interface RangeResolver {
-  rangeOf(span: TextSpan): Range | undefined;
+  rangeOf(span: TextSpan): Range[] | undefined;
 }
 
 interface HighlightRegistry {

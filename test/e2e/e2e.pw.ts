@@ -569,6 +569,57 @@ test('resalta la introducción, la lista anidada y el cierre al reproducir sus s
   expect(await article.evaluate((el) => el.outerHTML)).toBe(original);
 });
 
+test('resalta la frase narrada sin intersectar el botón ni el elemento con data-av-skip', async ({
+  page,
+}) => {
+  const article = page.locator('#post');
+  const reader = page.locator('#av');
+  const original = await article.evaluate((el) => {
+    el.innerHTML =
+      '<p>La <em>frase <button>Compartir</button>sigue</em> <span data-av-skip>Nota</span>aquí.</p>';
+    return el.outerHTML;
+  });
+  await expect(article.getByRole('button', { name: 'Compartir' })).toBeVisible();
+  await expect(article.locator('[data-av-skip]')).toBeVisible();
+  await reader.evaluate((el: ArticleVoiceElement) => {
+    el.minWords = 4;
+    return el.ready;
+  });
+
+  const speech = 'http://localhost:4177/v1/audio/speech';
+  const pcm = Buffer.alloc(48_000 * 2 * 5);
+  await page.route(speech, (route) => route.fulfill({ contentType: 'audio/pcm', body: pcm }));
+  const synthesis = page.waitForResponse(
+    (response) => response.url() === speech && response.request().method() === 'POST',
+  );
+  await page.locator(button('av', 'play')).click();
+  expect((await synthesis).request().postDataJSON()).toMatchObject({
+    input: 'La frase sigue aquí.',
+  });
+  await expect(page.locator(root('av'))).toHaveAttribute('data-state', 'playing');
+  await expect
+    .poll(() =>
+      article.evaluate((el) => {
+        const excluded = [...el.querySelectorAll('button, [data-av-skip]')];
+        const highlight = CSS.highlights.get('article-voice');
+        return Array.from(highlight ?? [], (range) => ({
+          text: range.toString(),
+          intersectsExcluded: excluded.some((node) => range.intersectsNode(node)),
+        }));
+      }),
+    )
+    .toEqual([
+      { text: 'La frase ', intersectsExcluded: false },
+      { text: 'sigue ', intersectsExcluded: false },
+      { text: 'aquí.', intersectsExcluded: false },
+    ]);
+  expect(await article.evaluate((el) => el.outerHTML)).toBe(original);
+  await page.locator(button('av', 'stop')).click();
+  await expect(page.locator(root('av'))).toHaveAttribute('data-state', 'idle');
+  expect(await highlighted(page)).toEqual([]);
+  expect(await article.evaluate((el) => el.outerHTML)).toBe(original);
+});
+
 test('el resaltado se quita al detener y no aparece con no-highlight', async ({ page }) => {
   await page.locator(button('av', 'play')).click();
   await expect(page.locator(root('av'))).toHaveAttribute('data-state', 'playing');

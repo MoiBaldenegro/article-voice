@@ -56,7 +56,9 @@ describe('rangeOf', () => {
     if (!block) throw new Error('sin bloque');
     const slice = (text: string): string | undefined => {
       const start = block.text.indexOf(text);
-      return rangeOf(source, { block: block.ref, start, end: start + text.length })?.toString();
+      return rangeOf(source, { block: block.ref, start, end: start + text.length })
+        ?.map((range) => range.toString())
+        .join('');
     };
     expect(slice('Primera frase con énfasis')).toBe('Primera   frase con énfasis');
     expect(slice('enlace.')).toBe('enlace.');

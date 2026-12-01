@@ -158,3 +158,9 @@ Agrega entradas cortas y fechadas; no borres las de otros salvo que ya no sean c
   Se envía «La frase sigue aquí.» a síntesis y el rango de resaltado incluye el
   botón «Compartir» intercalado. Quedó propuesto un p2 para sombrear solo los tramos
   narrados. Los cuatro pendientes ya planificados en #70 siguen en el backlog.
+
+- 2026-12-01 · #94. `rangeOf` devuelve varios rangos si un tramo narrado cruza nodos
+  excluidos por el mismo clasificador DOM que usa la extracción. Los offsets y los cortes
+  por bloques anidados de #92 se conservan. La regresión Chromium usa PCM simulado y
+  comprueba intersecciones y HTML intacto. El paquete llega a `article-voice:ready`
+  con 15 000 B min+gzip.
