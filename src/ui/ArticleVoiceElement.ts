@@ -30,8 +30,8 @@ import { messagesFor, resolveUiLanguage } from './i18n/index.js';
 const STYLES = `
 :host { display: inline-block; font-family: var(--av-font, system-ui, sans-serif); color: var(--av-text, #1a1a1a); }
 :host([hidden]) { display: none; }
-[part="root"] { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 44px; padding: 4px 8px; background: var(--av-surface, #fff); border: 1px solid var(--av-border, #d0d0d0); border-radius: var(--av-radius, 8px); }
-[part="controls"] { display: flex; flex-wrap: wrap; gap: 8px; }
+[part="root"], [part="controls"] { display: flex; flex-wrap: wrap; gap: 8px; }
+[part="root"] { align-items: center; min-height: 44px; padding: 4px 8px; background: var(--av-surface, #fff); border: 1px solid var(--av-border, #d0d0d0); border-radius: var(--av-radius, 8px); }
 button, select { min-height: 36px; font: inherit; border-radius: var(--av-radius, 8px); }
 button { padding: 0 14px; color: #fff; background: var(--av-accent, #0b5fff); border: 0; cursor: pointer; }
 button:hover:not(:disabled) { background: var(--av-accent-hover, #0847c4); }
@@ -41,8 +41,7 @@ button:focus-visible { box-shadow: 0 0 0 4px var(--av-surface, #fff); }
 [hidden] { display: none !important; }
 label { display: inline-flex; align-items: center; gap: 4px; font-size: 0.875rem; }
 select { color: inherit; background: var(--av-surface, #fff); border: 1px solid var(--av-border, #d0d0d0); }
-[part="progress"], [part="meta"], [part="error"] { margin: 0; font-size: 0.875rem; }
-[part="progress"], [part="meta"] { color: var(--av-text-secondary, #595959); }
+p, [part="progress"] { margin: 0; font-size: 0.875rem; color: var(--av-text-secondary, #595959); }
 [part="error"] { color: #b00020; }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
@@ -293,7 +292,6 @@ export class ArticleVoiceElement extends BaseElement {
     this.#prefRate = prefs.rate !== undefined ? this.#validRate(prefs.rate) : undefined;
     this.#prefVoice = prefs.voice;
     this.#syncSpeed();
-    this.#syncUi();
     this.ready = this.#setup();
   }
 
@@ -428,7 +426,6 @@ export class ArticleVoiceElement extends BaseElement {
     const stop = button('stop', () => this.stop());
     const progress = part('div', 'progress');
     const meta = part('p', 'meta');
-    meta.hidden = true;
     // Región en vivo siempre presente: anuncia cada cambio de estado una sola vez.
     const live = doc.createElement('div');
     live.setAttribute('role', 'status');
@@ -436,7 +433,6 @@ export class ArticleVoiceElement extends BaseElement {
     live.setAttribute('aria-atomic', 'true');
     live.className = 'sr-only';
     const alert = part('p', 'error');
-    alert.hidden = true;
     const speed = part('select', 'speed');
     for (const v of RATE_OPTIONS) speed.append(new Option(`${v}×`, String(v)));
     speed.addEventListener('change', () => this.#chooseRate(Number(speed.value)));
@@ -634,7 +630,10 @@ export class ArticleVoiceElement extends BaseElement {
     const preparing = s === 'preparing';
     p.play.hidden = playing || preparing;
     p.play.disabled = !this.#article || !this.#active;
-    p.play.textContent = s === 'paused' ? t.resume : t.play;
+    p.play.textContent =
+      s === 'paused'
+        ? t.resume
+        : t.play + (this.#article ? ` · ${Math.ceil(this.#durationMs / 60_000)} min` : '');
     p.pause.textContent = t.pause;
     p.stop.textContent = t.stop;
     p.speedLabel.firstElementChild!.textContent = t.speed;

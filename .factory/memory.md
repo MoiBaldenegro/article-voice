@@ -139,3 +139,6 @@ Agrega entradas cortas y fechadas; no borres las de otros salvo que ya no sean c
 - 2026-11-30 · #88. Chromium confirmó dos brechas de interfaz en es/en. HU-08 CA-2 carece de botones de salto pese a la API de T-022; `Playback.step` descarta Anterior en el primer segmento. RF-15/HU-01 CA-1 omite del botón inicial la duración ya calculada por T-015. Ambas quedaron propuestas como p1. El build local de #87 mantuvo 14 989 B min+gzip hasta `ready`.
 
 - 2026-11-30 · #89. Los botones Anterior y Siguiente se crean en el módulo diferido `Playback` y reutilizan `previous()` y `next()`. El límite inferior de `step()` permite buscar el segmento 0 desde sí mismo, que reinicia la síntesis. La suite de paquete midió 14 991 B min+gzip hasta `ready` con el build de tsup bajo `subst`.
+
+- 2026-12-01 · #90. El botón inicial reutiliza la estimación de detección con techo a minutos y conserva Reanudar durante la pausa. Se deduplicaron estilos y la sincronización inicial para mantener 14 996 B min+gzip hasta `ready`.
+- 2026-12-01 · #90. En las pruebas de cancelación sin cabeceras de Moss, cancelar desde el manejador HTTP garantiza que el POST ya se registró antes de que avance Jest. Los temporizadores podían dejar una petición pendiente que aparecía en la prueba de redirecciones.

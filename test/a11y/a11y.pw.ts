@@ -26,7 +26,7 @@ test('axe sin violaciones en playing, paused y error', async ({ page }) => {
   await page.locator('#es button[part="pause"]').click();
   await expect(page.locator('#es [part="root"]')).toHaveAttribute('data-state', 'paused');
   const english = page.locator('#en');
-  await english.getByRole('button', { name: 'Listen', exact: true }).click();
+  await english.getByRole('button', { name: 'Listen · 1 min', exact: true }).click();
   await expect(english.locator('[part="root"]')).toHaveAttribute('data-state', 'playing');
   await expect(english.getByRole('button', { name: 'Previous', exact: true })).toBeVisible();
   await expect(english.getByRole('button', { name: 'Next', exact: true })).toBeVisible();

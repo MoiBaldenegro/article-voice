@@ -101,7 +101,7 @@ describe('<article-voice> i18n', () => {
   it('artículo en español → etiquetas en español', async () => {
     const el = make('es');
     await el.ready;
-    expect(q<HTMLButtonElement>(el, '[part="play"]').textContent).toBe('Escuchar');
+    expect(q<HTMLButtonElement>(el, '[part="play"]').textContent).toBe('Escuchar · 1 min');
     expect(q(el, '[part="controls"]').getAttribute('aria-label')).toBe('Escuchar este artículo');
     el.remove();
   });
@@ -109,7 +109,7 @@ describe('<article-voice> i18n', () => {
   it('artículo en inglés → etiquetas en inglés (HU-14 CA-2)', async () => {
     const el = make('en');
     await el.ready;
-    expect(q<HTMLButtonElement>(el, '[part="play"]').textContent).toBe('Listen');
+    expect(q<HTMLButtonElement>(el, '[part="play"]').textContent).toBe('Listen · 1 min');
     expect(q<HTMLButtonElement>(el, '[part="pause"]').textContent).toBe('Pause');
     expect(q<HTMLButtonElement>(el, '[part="stop"]').textContent).toBe('Stop');
     expect(q(el, '[part="controls"]').getAttribute('aria-label')).toBe('Listen to this article');

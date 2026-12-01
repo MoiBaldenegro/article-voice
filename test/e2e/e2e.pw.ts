@@ -27,6 +27,60 @@ test.beforeEach(async ({ page }) => {
   await page.waitForFunction(() => customElements.get('article-voice') !== undefined);
 });
 
+for (const [language, listen] of [
+  ['es', 'Escuchar'],
+  ['en', 'Listen'],
+] as const) {
+  test(`muestra la duración del artículo antes de reproducir en ${language}`, async ({ page }) => {
+    const reader = page.locator('#av');
+    const play = page.locator(button('av', 'play'));
+    await reader.evaluate(async (element: ArticleVoiceElement, lang) => {
+      document.documentElement.lang = lang;
+      document.querySelector('#post-b')!.remove();
+      const article = document.querySelector('#post')!;
+      const paragraph = article.querySelector('p')!;
+      paragraph.textContent = 'Palabra '.repeat(900).trim();
+      article.replaceChildren(paragraph);
+      const nav = document.createElement('nav');
+      nav.textContent = 'Menú '.repeat(150).trim();
+      article.before(nav);
+      element.htmlFor = null;
+      await element.ready;
+    }, language);
+    await expect(
+      reader.getByRole('button', { name: `${listen} · 6 min`, exact: true }),
+    ).toBeVisible();
+    expect(await reader.evaluate((element: ArticleVoiceElement) => element.article)).toMatchObject({
+      language,
+      words: 900,
+      durationMs: 360_000,
+    });
+
+    await reader.evaluate(async (element: ArticleVoiceElement) => {
+      const article = document.createElement('article');
+      article.id = 'shorter';
+      const paragraph = document.createElement('p');
+      paragraph.textContent = 'Palabra '.repeat(450).trim();
+      article.append(paragraph);
+      element.before(article);
+      element.htmlFor = article.id;
+      await element.ready;
+    });
+    await expect(play).toHaveText(`${listen} · 3 min`);
+    expect(
+      await reader.evaluate((element: ArticleVoiceElement) => element.article?.durationMs),
+    ).toBe(180_000);
+
+    await reader.evaluate(async (element: ArticleVoiceElement) => {
+      document.querySelector('#shorter')!.remove();
+      await element.refresh();
+    });
+    await expect(play).toHaveText(listen);
+    await expect(play).toBeDisabled();
+    expect(await reader.evaluate((element: ArticleVoiceElement) => element.article)).toBeNull();
+  });
+}
+
 test('play con servidor falso: playing, avanza segmentos hasta ended', async ({ page }) => {
   await page.locator(button('av', 'play')).click();
   await expect(page.locator(root('av'))).toHaveAttribute('data-state', 'playing');
@@ -169,6 +223,7 @@ test('pause, resume y stop', async ({ page }) => {
 
   await page.locator(button('av', 'pause')).click();
   await expect(page.locator(root('av'))).toHaveAttribute('data-state', 'paused');
+  await expect(page.locator(button('av', 'play'))).toHaveText('Reanudar');
 
   await page.locator(button('av', 'play')).click(); // en pausa el botón reanuda
   await expect(page.locator(root('av'))).toHaveAttribute('data-state', 'playing');

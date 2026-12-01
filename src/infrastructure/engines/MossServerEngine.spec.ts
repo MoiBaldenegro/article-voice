@@ -264,19 +264,17 @@ describe('MossServerEngine', () => {
   });
 
   it('abort antes de recibir cabeceras → AV_ABORTED', async () => {
-    handler = () => undefined; // nunca responde
     const e = await ready();
     const ac = new AbortController();
-    setTimeout(() => ac.abort(), 20);
+    handler = () => ac.abort(); // el servidor recibió el POST y aún no envió cabeceras
     await expect(collect(e.synthesize('x', voice, ac.signal))).rejects.toMatchObject({
       code: 'AV_ABORTED',
     });
   });
 
   it('dispose cancela una síntesis en curso', async () => {
-    handler = () => undefined;
     const e = await ready();
-    setTimeout(() => e.dispose(), 20);
+    handler = () => e.dispose();
     await expect(collect(e.synthesize('x', voice))).rejects.toMatchObject({ code: 'AV_ABORTED' });
   });
 
