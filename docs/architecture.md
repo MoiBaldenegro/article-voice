@@ -1,6 +1,6 @@
 # Arquitectura
 
-Estado de `main` tras el #87 (`6e71561`), revisado en #88 (2026-11-30). El diseño de referencia está en el
+Estado de `main` tras el #90 (`223ea03`), revisado en #91 (2026-12-01). El diseño de referencia está en el
 [SAD](03-arquitectura/sad.md), los [ADRs](03-arquitectura/adr/README.md) y la
 [arquitectura interna](05-estandares/arquitectura-interna.md).
 
@@ -14,14 +14,17 @@ Estado de `main` tras el #87 (`6e71561`), revisado en #88 (2026-11-30). El dise�
   y eventos, presenta mensajes en es/en y conecta resaltado, preferencias de voz y velocidad
   persistidas en `localStorage` y controles de Media Session. El controlador diferido muestra
   la posición y `progress.remainingMs` como tiempo aproximado en formato `m:ss` durante la
-  reproducción y la pausa (#87). La duración previa está en `article.durationMs`. Los saltos
-  se invocan mediante `next()` y `previous()` o desde Media Session. El
-  [backlog](backlog.md) recoge lo que falta exponer en el lector. Cada elemento tiene su registro de
+  reproducción y la pausa (#87). Antes de Play, el botón muestra la estimación de
+  `article.durationMs` redondeada hacia arriba a minutos (#90). Durante la reproducción y la pausa,
+  Anterior y Siguiente invocan `previous()` y `next()`, que también usa Media Session (#89).
+  Cada elemento tiene su registro de
   narración. El turno de reproducción se coordina por documento: al iniciar o reanudar un lector,
   se pausa el anterior con su cursor y se transfieren los controles de Media Session (#76).
 - **Adaptadores de navegador.** `DomArticleSource` lee la página y permite elegir el artículo por ID
-  (`for`) o selector CSS (`target`). `HighlightApiHighlighter` usa CSS
-  Custom Highlight; `WebAudioOutput` reproduce PCM mediante AudioWorklet. El sondeo HTTP se ejecuta
+  (`for`) o selector CSS (`target`). `HighlightApiHighlighter` usa CSS Custom Highlight con rangos
+  resueltos a partir de referencias y offsets de los bloques extraídos. La traducción de offsets
+  falla en bloques con texto después de una lista anidada. El [backlog](backlog.md) describe el caso
+  reproducido en #91. `WebAudioOutput` reproduce PCM mediante AudioWorklet. El sondeo HTTP se ejecuta
   al elegir motor. La detección DOM se incluye en la entrada y se ejecuta al montar el lector.
   Play carga el controlador de reproducción y las fábricas de motores, resaltado y salida de audio.
   Antes de registrar la sesión, el controlador prepara el motor y consulta las voces de MOSS.
@@ -87,6 +90,7 @@ paquete en HTML y con Vite. Ejecuta `pnpm test:examples` para levantar React y A
 CI ejecuta `pnpm size:esm` y `pnpm test:package`. El primer comando controla los imports estáticos
 de `dist/index.js` y el segundo registra los módulos solicitados en Chromium hasta
 `article-voice:ready`. Ambos aplican el límite de 15 000 B min+gzip.
+En #91, la entrada y el lector hasta `ready` midieron 14 996 B min+gzip.
 El [informe de rendimiento](06-calidad/rendimiento.md#lector-montado-hasta-ready-83) detalla la
 medición y los módulos diferidos. Jest excluye `temp/` del descubrimiento de suites.
 

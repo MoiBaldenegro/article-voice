@@ -142,3 +142,9 @@ Agrega entradas cortas y fechadas; no borres las de otros salvo que ya no sean c
 
 - 2026-12-01 · #90. El botón inicial reutiliza la estimación de detección con techo a minutos y conserva Reanudar durante la pausa. Se deduplicaron estilos y la sincronización inicial para mantener 14 996 B min+gzip hasta `ready`.
 - 2026-12-01 · #90. En las pruebas de cancelación sin cabeceras de Moss, cancelar desde el manejador HTTP garantiza que el POST ya se registró antes de que avance Jest. Los temporizadores podían dejar una petición pendiente que aparecía en la prueba de redirecciones.
+
+- 2026-12-01 · #91. Chromium confirmó un fallo distinto del rango que cruza nodos excluidos:
+  `DomArticleSource` usa la misma referencia de elemento para dos bloques separados por una
+  lista anidada, y `rangeOf` aplica sus offsets locales al texto concatenado del contenedor.
+  Al leer «Cierre de la sección.» se resalta «Introducción de la se». La corrección figura
+  en el backlog con una regresión para los tres segmentos y el límite de 15 000 B hasta `ready`.

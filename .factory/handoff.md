@@ -1,6 +1,15 @@
 # Handoff
 
-- 2026-12-01 · #90 completado. El botón inicial muestra la estimación de `article.durationMs` redondeada hacia arriba a minutos. Chromium cubre 900 palabras a velocidad predeterminada en es/en, la redetección, la ausencia de artículo y la etiqueta Reanudar.
-- Las pruebas de cancelación de Moss esperan a que el servidor reciba el POST antes de cancelar, para que una petición tardía no se contabilice en la prueba de redirecciones.
-- Pasaron `pnpm verify` (411 pruebas), 15 E2E, 3 de accesibilidad y 3 de paquete en Chromium. La prueba de paquete midió 14 996 B min+gzip hasta `article-voice:ready`, de un máximo de 15 000 B. Se usó el build de tsup en `temp/issue-90` con `subst` y se cerraron los servidores al terminar.
-- Siguiente paso. Integrar #90 mediante la fábrica. El siguiente pendiente de producto ya está planificado en #70 y `docs/backlog.md`: aplicar el idioma del artículo o de su ancestro.
+- 2026-12-01 · #91 completado como planificador en `main` (`223ea03`). `docs/architecture.md`
+  y `docs/backlog.md` reflejan que #89 y #90 completaron los saltos visibles y la duración inicial.
+- `pnpm verify` pasó con 411 pruebas en 29 suites. El build de tsup, API Extractor y el límite
+  de entrada se verificaron sobre una copia del código en `temp/issue-91` con `subst`, por el
+  fallo de acceso de esbuild al compilar desde la ruta original. Sobre ese build pasaron 15 E2E,
+  3 pruebas de accesibilidad y 3 de paquete en Chromium. Hasta `article-voice:ready` se midieron
+  14 996 B min+gzip.
+- `productionReady: false`. Se propone un p2 de construcción en `.factory/outbox/result.json`
+  por un fallo de resaltado confirmado con PCM simulado. Siguen registrados los pendientes de
+  idioma, velocidad y medición del #70.
+- Siguiente paso. Retomar la precedencia de idioma (p1, planificado en #70). Para el nuevo p2,
+  añadir el caso texto–lista–texto a la regresión de resaltado de `test/e2e/e2e.pw.ts` y corregir
+  la correspondencia entre los offsets del bloque extraído y el rango DOM.
