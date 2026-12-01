@@ -1,4 +1,5 @@
 import { WebAudioOutput } from '../../src/infrastructure/audio/WebAudioOutput.js';
+import { playbackProcessorUrl } from '../../src/infrastructure/audio/playbackProcessorUrl.js';
 
 /** Seno sintético de `seconds` s a `rate` Hz. */
 function sine(seconds: number, rate: number): Float32Array {
@@ -12,7 +13,7 @@ function sine(seconds: number, rate: number): Float32Array {
  * entregados por adelantado (streaming sin cortes) o con un hueco (`gapMs`) a mitad.
  */
 async function play(segments: number, gapMs: number) {
-  const out = new WebAudioOutput();
+  const out = new WebAudioOutput(playbackProcessorUrl);
   await out.whenReady();
   const ended: number[] = [];
   out.onSegmentEnded((i) => ended.push(i));

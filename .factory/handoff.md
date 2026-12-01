@@ -1,14 +1,13 @@
 # Handoff
 
-- 2026-12-01 · #95 completado sobre `main` (`8deb55d`). Se actualizaron la arquitectura y el
-  backlog. La regresión de #94 confirma que el resaltado excluye los nodos omitidos.
-- Pasaron `pnpm verify` (411 pruebas, 29 suites), API Extractor y 23 pruebas de Chromium
-  (17 E2E, 3 de accesibilidad y 3 de paquete). El build de tsup se hizo bajo `temp/issue-95`
-  con `subst` por el error de acceso de esbuild en la ruta del clon. El ESM inicial y la
-  carga hasta `article-voice:ready` midieron 15 000 B min+gzip.
-- `productionReady: false`. Chromium mostró que la CSP de RNF-COMP-04 rechaza el módulo
-  del AudioWorklet. El lector queda en `playing` en el segmento 0 sin error aunque el servidor
-  envíe PCM. Los cuatro pendientes ya planificados en #70 siguen registrados.
-- Siguiente paso: tomar el p1 de `.factory/outbox/result.json` y añadir una regresión con el
-  paquete servido desde el mismo origen, la CSP documentada y PCM simulado. La reproducción
-  debe avanzar hasta `ended` y los fallos de carga deben permitir reintentar.
+- 2026-12-01 · #96 completado. El build publica `dist/playbackProcessor.js` junto a los
+  módulos ESM. Play espera a que el AudioWorklet esté listo antes de iniciar la síntesis.
+  Un fallo de carga libera el motor y el contexto, emite `AV_AUDIO_BLOCKED` y permite
+  reintentar desde el botón del lector.
+- Pasaron `pnpm verify` (411 pruebas en 29 suites), API Extractor y las suites Chromium
+  de E2E (18), paquete (3) y audio (2). El build estándar se ejecutó desde una copia en
+  `temp/issue-96` con `subst` por el error de acceso de esbuild en Windows. Las suites
+  Chromium usaron los servidores del repo con un arnés local que los cierra en `finally`.
+  La carga hasta `article-voice:ready` midió 14 999 B min+gzip.
+- Siguiente paso: la fábrica puede correr los comandos de CI y publicar el cambio de #96.
+  `productionReady` sigue en `false` por los pendientes ya registrados en #70.

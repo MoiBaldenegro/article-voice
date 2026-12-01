@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { audioOutputContract } from '../../../libs/reader/src/core/domain/outbound/testing/contracts.js';
 import { WebAudioOutput, resample } from './WebAudioOutput.js';
-import { PLAYBACK_PROCESSOR_NAME, PLAYBACK_PROCESSOR_SOURCE } from './playbackProcessorSource.js';
+
+const processorSource = readFileSync(join(__dirname, 'playbackProcessor.js'), 'utf8');
 
 type Msg = { type: string; [k: string]: unknown };
 
@@ -21,10 +24,10 @@ function loadProcessor() {
   }
   let Ctor:
     (new () => FakeProcessor & { process(i: unknown, o: Float32Array[][]): boolean }) | undefined;
-  new Function('AudioWorkletProcessor', 'registerProcessor', PLAYBACK_PROCESSOR_SOURCE)(
+  new Function('AudioWorkletProcessor', 'registerProcessor', processorSource)(
     FakeProcessor,
     (name: string, c: typeof Ctor) => {
-      expect(name).toBe(PLAYBACK_PROCESSOR_NAME);
+      expect(name).toBe('article-voice-playback');
       Ctor = c;
     },
   );
@@ -117,16 +120,12 @@ function fakeEnv() {
     close: jest.fn(() => Promise.resolve()),
   };
   const node = { port, connect: jest.fn(), disconnect: jest.fn() };
-  const out = new WebAudioOutput({
+  const out = new WebAudioOutput(new URL('https://example.test/playbackProcessor.js'), {
     createContext: () => ctx as unknown as AudioContext,
     createNode: () => node as unknown as AudioWorkletNode,
   });
   return { out, ctx, node, port };
 }
-
-beforeAll(() => {
-  Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL: () => undefined });
-});
 
 audioOutputContract('WebAudioOutput', () => fakeEnv().out);
 

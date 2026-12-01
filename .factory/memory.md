@@ -170,3 +170,9 @@ Agrega entradas cortas y fechadas; no borres las de otros salvo que ya no sean c
   respuestas PCM, el lector quedó en `playing` en el segmento 0 sin evento de error. Se propuso
   un constructor p1 para reproducir bajo esa política y manejar fallos de carga. Los cuatro
   pendientes de #70 siguen en el backlog y el resaltado de #94 ya está cerrado.
+
+- 2026-12-01 · #96. tsup emite `dist/playbackProcessor.js` como entrada aparte, sin
+  declaraciones. Su URL se resuelve respecto del módulo diferido. Play espera al
+  procesador y libera los recursos si falla con `AV_AUDIO_BLOCKED`. La regresión sirve
+  un 503 condicionado por cookie porque Playwright no intercepta la petición de
+  AudioWorklet en Chromium. Se midieron 14 999 B min+gzip hasta `article-voice:ready`.

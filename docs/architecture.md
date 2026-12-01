@@ -26,9 +26,9 @@ Estado de `main` tras el #94 (`8deb55d`), revisado en #95 (2026-12-01). El dise�
   identifica el contenedor y el tramo delimitado por bloques anidados. La resolución normaliza el
   texto del tramo y devuelve varios rangos cuando cruza nodos excluidos por el mismo clasificador
   que usa la extracción (#94). El resaltado conserva el HTML del artículo.
-  `WebAudioOutput` reproduce PCM mediante AudioWorklet. Carga el procesador desde una URL
-  `blob:` y actualmente descarta el rechazo de `addModule()`. La sesión puede quedarse en
-  `playing` sin audio ni error bajo la CSP de RNF-COMP-04 (véase el [backlog](backlog.md)).
+  `WebAudioOutput` reproduce PCM mediante AudioWorklet. Play carga `playbackProcessor.js`
+  desde el directorio del paquete antes de iniciar la síntesis. Si falla la carga, el lector
+  libera la salida y el motor y emite `AV_AUDIO_BLOCKED`. Play vuelve a preparar la salida (#96).
   El sondeo HTTP se ejecuta
   al elegir motor. La detección DOM se incluye en la entrada y se ejecuta al montar el lector.
   Play carga el controlador de reproducción y las fábricas de motores, resaltado y salida de audio.
@@ -56,7 +56,8 @@ Estado de `main` tras el #94 (`8deb55d`), revisado en #95 (2026-12-01). El dise�
 ## Stack y estructura
 
 Node.js ≥22 y pnpm 10 para desarrollo. TypeScript estricto, ESM y Web Components sin dependencias de
-runtime. tsup genera `dist/index.js`, `dist/index.d.ts` y dos módulos ESM diferidos. Importar
+runtime. tsup genera `dist/index.js`, `dist/index.d.ts`, dos módulos ESM diferidos y el procesador
+de audio `dist/playbackProcessor.js`. Importar
 `index.js` registra el elemento de forma síncrona donde existe Custom Elements y exporta la API del
 núcleo. Los módulos diferidos reutilizan esa API desde `./index.js`. npm y CDN deben servir todos
 los módulos desde el mismo directorio de `dist/`.

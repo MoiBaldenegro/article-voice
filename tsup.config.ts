@@ -1,9 +1,15 @@
 import { defineConfig } from 'tsup';
 
 export default defineConfig({
-  entry: { index: 'libs/reader/src/index.ts' },
+  entry: {
+    index: 'libs/reader/src/index.ts',
+    playbackProcessor: 'src/infrastructure/audio/playbackProcessor.js',
+  },
   format: ['esm'],
-  dts: { compilerOptions: { composite: false } },
+  dts: {
+    entry: { index: 'libs/reader/src/index.ts' },
+    compilerOptions: { composite: false },
+  },
   tsconfig: 'libs/reader/tsconfig.lib.json',
   platform: 'browser',
   target: 'es2022',

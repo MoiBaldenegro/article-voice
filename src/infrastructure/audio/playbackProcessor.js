@@ -1,15 +1,13 @@
+/* global AudioWorkletProcessor, registerProcessor */
+
 /**
- * Código del AudioWorkletProcessor como texto: se carga con un Blob URL para que el
- * paquete no necesite un archivo aparte. Debe ser autocontenido (corre en otro ámbito).
+ * Procesador autocontenido que se ejecuta en el ámbito de AudioWorklet.
  *
  * Mensajes de entrada: chunk {segmentIndex, samples, last} · pause · resume · clear · rate.
  * Mensajes de salida: ended {segmentIndex} · underrun.
  * Un underrun es quedarse sin audio a mitad de un segmento (el último fragmento
  * consumido no era `last`) con la reproducción activa; se avisa una vez por corte.
  */
-export const PLAYBACK_PROCESSOR_NAME = 'article-voice-playback';
-
-export const PLAYBACK_PROCESSOR_SOURCE = `
 class ArticleVoicePlayback extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -70,5 +68,4 @@ class ArticleVoicePlayback extends AudioWorkletProcessor {
     return true;
   }
 }
-registerProcessor('${PLAYBACK_PROCESSOR_NAME}', ArticleVoicePlayback);
-`;
+registerProcessor('article-voice-playback', ArticleVoicePlayback);

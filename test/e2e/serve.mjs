@@ -42,12 +42,25 @@ createServer((req, res) => {
 }).listen(4177);
 
 const types = { '.html': 'text/html', '.js': 'text/javascript' };
+const strictCsp =
+  "script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self' http://localhost:4177";
 createServer(async (req, res) => {
   const p = new URL(req.url, 'http://x').pathname;
-  const file = p.startsWith('/dist/') ? join(root, p) : join(here, p === '/' ? 'page.html' : p);
+  const strict = p === '/strict-csp';
+  if (p === '/dist/playbackProcessor.js' && req.headers.cookie === 'block-worklet=1') {
+    return res.writeHead(503).end();
+  }
+  const file = p.startsWith('/dist/')
+    ? join(root, p)
+    : join(here, p === '/' || strict ? 'page.html' : p);
   try {
-    res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' });
-    res.end(await readFile(file));
+    const contents = await readFile(file);
+    res
+      .writeHead(200, {
+        'content-type': types[extname(file)] ?? 'application/octet-stream',
+        ...(strict ? { 'content-security-policy': strictCsp } : {}),
+      })
+      .end(contents);
   } catch {
     res.writeHead(404).end();
   }

@@ -61,6 +61,15 @@ interface PlaybackUi {
 
 const MEDIA_ACTIONS = ['play', 'pause', 'stop', 'previoustrack', 'nexttrack'] as const;
 
+class AudioBlockedError extends DomainError {
+  constructor(cause: unknown) {
+    super('AV_AUDIO_BLOCKED', 'No se pudo iniciar la salida de audio', {
+      cause,
+      recoverable: true,
+    });
+  }
+}
+
 export function createPlayback(
   element: ArticleVoiceElement,
   defaults: PlaybackAdapters | undefined,
@@ -300,12 +309,23 @@ export class Playback {
     const preparation = new AbortController();
     this.#preparation = preparation;
     const { signal } = preparation;
+    let audio: AudioOutput & { whenReady?(): Promise<void> };
     try {
       this.ui.setState('preparing');
       if (signal.aborted) return;
       await engine.prepare(signal);
+      if (signal.aborted) return;
+      try {
+        audio = createAudioOutput.call(el);
+        this.audio = audio;
+        if (audio.whenReady) await audio.whenReady();
+      } catch (cause) {
+        throw new AudioBlockedError(cause);
+      }
     } catch (error) {
-      if (!signal.aborted) throw error;
+      if (signal.aborted) return;
+      this.#disposeResources();
+      throw error;
     } finally {
       if (this.#preparation === preparation) this.#preparation = undefined;
     }
@@ -330,8 +350,6 @@ export class Playback {
     this.#narratedArticle = article;
     this.#lastCursor = -1;
     this.#userStopped = false;
-    const audio = createAudioOutput.call(el);
-    this.audio = audio;
     const play = new PlayNarration(this.#registry, engine, audio);
     await this.#play(play, narration);
   }

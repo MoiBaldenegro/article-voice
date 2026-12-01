@@ -1,6 +1,5 @@
 import type { AudioOutput, Unsubscribe } from '../../../libs/reader/src/core-api.js';
 import type { AudioChunk } from '../../../libs/reader/src/core-api.js';
-import { PLAYBACK_PROCESSOR_NAME, PLAYBACK_PROCESSOR_SOURCE } from './playbackProcessorSource.js';
 
 export interface WebAudioOutputOptions {
   /** Por defecto `new AudioContext()`. */
@@ -21,8 +20,12 @@ export class WebAudioOutput implements AudioOutput {
   private underrunCount = 0;
   private readonly ready: Promise<void>;
 
-  constructor(private readonly options: WebAudioOutputOptions = {}) {
-    this.ready = this.init().catch(() => undefined);
+  constructor(
+    processorUrl: URL,
+    private readonly options: WebAudioOutputOptions = {},
+  ) {
+    this.ready = this.init(processorUrl);
+    void this.ready.catch(() => undefined);
   }
 
   /** Cuántas veces la salida se quedó sin audio a mitad de un segmento. */
@@ -30,27 +33,20 @@ export class WebAudioOutput implements AudioOutput {
     return this.underrunCount;
   }
 
-  /** Resuelve cuando el worklet está cargado (o falló la carga). */
+  /** Resuelve cuando el worklet está listo y propaga los errores de carga. */
   whenReady(): Promise<void> {
     return this.ready;
   }
 
-  private async init(): Promise<void> {
+  private async init(processorUrl: URL): Promise<void> {
     const ctx = (this.options.createContext ?? (() => new AudioContext()))();
     this.ctx = ctx;
-    const url = URL.createObjectURL(
-      new Blob([PLAYBACK_PROCESSOR_SOURCE], { type: 'text/javascript' }),
-    );
-    try {
-      await ctx.audioWorklet.addModule(url);
-    } finally {
-      URL.revokeObjectURL(url);
-    }
+    await ctx.audioWorklet.addModule(processorUrl.href);
     if (this.closed) return;
     const create =
       this.options.createNode ??
       ((c: AudioContext, n: string) => new AudioWorkletNode(c, n, { outputChannelCount: [1] }));
-    const node = create(ctx, PLAYBACK_PROCESSOR_NAME);
+    const node = create(ctx, 'article-voice-playback');
     node.port.onmessage = (e: MessageEvent<{ type: string; segmentIndex?: number }>) => {
       if (e.data.type === 'ended') {
         for (const l of [...this.ended]) l(e.data.segmentIndex ?? 0);

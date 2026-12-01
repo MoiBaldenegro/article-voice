@@ -31,7 +31,9 @@ connect-src 'self' https://huggingface.co https://cdn-lfs.huggingface.co https:/
 ```
 
 Con todo alojado en el propio sitio, `connect-src 'self'` basta. Con `moss-server`, se añade el
-origen de `server-url`.
+origen de `server-url`. Sirve `playbackProcessor.js` junto a los módulos publicados cuando
+alojes `dist/` en el sitio. Si usas un empaquetador, conserva el procesador como un archivo
+JavaScript del mismo origen para que se pueda cargar con `script-src 'self'`.
 
 ## Servidor TTS (motor `moss-server`)
 

@@ -81,7 +81,13 @@ for (const [language, listen] of [
   });
 }
 
-test('play con servidor falso: playing, avanza segmentos hasta ended', async ({ page }) => {
+test('reproduce PCM hasta ended con el paquete del mismo origen y CSP estricta', async ({
+  page,
+}) => {
+  const response = await page.goto('/strict-csp');
+  expect(response?.headers()['content-security-policy']).toBe(
+    "script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self' http://localhost:4177",
+  );
   await page.locator(button('av', 'play')).click();
   await expect(page.locator(root('av'))).toHaveAttribute('data-state', 'playing');
   await expect
@@ -94,11 +100,43 @@ test('play con servidor falso: playing, avanza segmentos hasta ended', async ({ 
     .map((e) => (e.detail as { index: number }).index);
   expect(new Set(indexes).size).toBeGreaterThan(1);
   expect(indexes).toEqual([...indexes].sort((a, b) => a - b));
-  expect(seen.some((e) => e.type === 'fallback' && e.id === 'av')).toBe(false);
+  expect(seen.filter((e) => e.id === 'av' && ['error', 'fallback'].includes(e.type))).toEqual([]);
   const requests = await page.evaluate(() =>
     fetch('http://localhost:4177/__count').then((r) => r.text()),
   );
   expect(Number(requests)).toBeGreaterThan(1);
+});
+
+test('si falla el procesador, muestra AV_AUDIO_BLOCKED y permite volver a pulsar Play', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await page.goto('/strict-csp');
+  await context.addCookies([{ name: 'block-worklet', value: '1', url: baseURL! }]);
+  const speechRequests: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().endsWith('/v1/audio/speech') && request.method() === 'POST') {
+      speechRequests.push(request.url());
+    }
+  });
+  const play = page.locator(button('av', 'play'));
+  await play.click();
+  await expect(page.locator(root('av'))).toHaveAttribute('data-state', 'error');
+  await expect(page.locator('#av [part="error"]')).toHaveText(/pulsa de nuevo/i);
+  await expect(play).toBeEnabled();
+  expect(speechRequests).toHaveLength(0);
+  const readerErrors = async () =>
+    (await events(page)).filter((e) => e.type === 'error' && e.id === 'av');
+  expect(await readerErrors()).toEqual([
+    expect.objectContaining({ detail: expect.objectContaining({ code: 'AV_AUDIO_BLOCKED' }) }),
+  ]);
+
+  await context.clearCookies({ name: 'block-worklet' });
+  await play.click();
+  await expect(page.locator(root('av'))).toHaveAttribute('data-state', 'ended');
+  expect(speechRequests.length).toBeGreaterThan(1);
+  expect(await readerErrors()).toHaveLength(1);
 });
 
 test('stop durante la descarga del módulo de reproducción permite volver a pulsar play', async ({

@@ -14,6 +14,10 @@ import type { SystemVoice, UtteranceLike } from './infrastructure/engines/WebSpe
 import { createHttpServerProbe } from './infrastructure/net/HttpServerProbe.js';
 import { PREFERENCES_KEY } from './ui/preferences.js';
 
+jest.mock('./infrastructure/audio/playbackProcessorUrl.js', () => ({
+  playbackProcessorUrl: new URL('http://localhost/playbackProcessor.js'),
+}));
+
 describe('composición de <article-voice>', () => {
   afterEach(() => {
     document.body.replaceChildren();

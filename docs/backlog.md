@@ -9,23 +9,17 @@ vacío. Los pendientes ya planificados conservan su referencia de origen.
 
 | Prioridad | Trabajo | Criterio de salida |
 | --- | --- | --- |
-| p1 | Reproducir PCM con `moss-server` bajo la CSP de RNF-COMP-04 (#95). | En Chromium y con el paquete servido desde el mismo origen, el PCM simulado bajo la política documentada avanza segmentos y llega a `ended`. Si falla la carga del procesador, el lector emite un error recuperable, sale de `playing` y permite reintentar. El paquete se mantiene en ≤ 15 000 B min+gzip hasta `ready`. |
 | p1 | Elegir el idioma por el artículo o su ancestro (RN-10, planificado en #70). Con `html[lang=en]` y un artículo bajo `lang=es`, se selecciona la voz inglesa. Sin idioma en `html` se emite `AV_UNSUPPORTED_LANGUAGE`. | El idioma explícito del componente prevalece. El artículo o su ancestro más cercano tienen prioridad sobre `html`, en autodetección y con `for` o `target`. |
 | p2 | Actualizar la velocidad durante la sesión de `web-speech` (RF-20/RN-08, planificado en #70). Cambiar de 1 a 1.5 deja la siguiente locución a 1. | La siguiente locución usa la velocidad elegida sin reiniciar la sesión. Se verifican el selector, la propiedad `rate` y la persistencia. |
 | p2 | Aplicar la velocidad de `moss-server` una sola vez (RF-20/RN-08, planificado en #70). A 1.5 se envía `speed: 1.5` y se configura la salida PCM a 1.5. | Un servidor falso que respeta `speed` demuestra que el efecto total coincide con lo elegido, incluso al cambiarlo durante la sesión. |
 | p2 | Medir el tiempo hasta el primer audio y los cortes con `moss-server` real (planificado en #70). Reusar el arnés de #49. | Comando reproducible e informe con p95 de 20 repeticiones y cortes de una narración de 10 minutos, incluidos los límites de segmento. Comparación con ≤ 2 s y cero cortes. |
 
-En #95, una página en Chromium sirvió el paquete desde su propio origen con
-`script-src 'self' 'wasm-unsafe-eval'`, `worker-src 'self'` y `connect-src` que permitía el
-servidor de prueba. `AudioWorklet.addModule()` rechazó la URL `blob:` con `AbortError`. El servidor
-sintetizó tres segmentos y el lector siguió en `playing`, en el segmento 0, sin emitir
-`article-voice:error`. `WebAudioOutput` descarta el rechazo y los fragmentos quedan en espera.
-
 ## Checklist de producción
 
 - El código integra detección automática y explícita, extracción y segmentación, los motores
   del MVP, controles, resaltado, preferencias, Media Session, interfaz es/en y accesibilidad.
-  La reproducción con CSP estricta, la selección del idioma y la velocidad tienen fallos conocidos.
+  La selección del idioma y la velocidad tienen fallos conocidos. #96 cubre la reproducción
+  con CSP estricta y el reintento si falla la carga del procesador de audio.
 - #87 muestra posición y tiempo restante durante la reproducción y la pausa. #89 añadió Anterior
   y Siguiente al lector (RF-14, HU-08). #90 muestra la duración estimada en el botón inicial en
   es/en (RF-15, HU-01). #94 resalta solo el texto narrado al cruzar nodos excluidos. Pasaron
