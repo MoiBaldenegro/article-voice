@@ -1,6 +1,6 @@
 # Arquitectura
 
-Estado de `main` tras el #92 (`73357b5`), revisado en #93 (2026-12-01). El diseño de referencia está en el
+Estado de `main` tras el #94 (`8deb55d`), revisado en #95 (2026-12-01). El diseño de referencia está en el
 [SAD](03-arquitectura/sad.md), los [ADRs](03-arquitectura/adr/README.md) y la
 [arquitectura interna](05-estandares/arquitectura-interna.md).
 
@@ -24,9 +24,12 @@ Estado de `main` tras el #92 (`73357b5`), revisado en #93 (2026-12-01). El dise�
   (`for`) o selector CSS (`target`). `HighlightApiHighlighter` usa CSS Custom Highlight con rangos
   resueltos a partir de referencias y offsets de los bloques extraídos. Desde #92, cada referencia
   identifica el contenedor y el tramo delimitado por bloques anidados. La resolución normaliza el
-  texto del tramo correspondiente. Un rango continuo todavía puede abarcar un nodo excluido
-  intercalado. El [backlog](backlog.md) describe la reproducción de #93.
-  `WebAudioOutput` reproduce PCM mediante AudioWorklet. El sondeo HTTP se ejecuta
+  texto del tramo y devuelve varios rangos cuando cruza nodos excluidos por el mismo clasificador
+  que usa la extracción (#94). El resaltado conserva el HTML del artículo.
+  `WebAudioOutput` reproduce PCM mediante AudioWorklet. Carga el procesador desde una URL
+  `blob:` y actualmente descarta el rechazo de `addModule()`. La sesión puede quedarse en
+  `playing` sin audio ni error bajo la CSP de RNF-COMP-04 (véase el [backlog](backlog.md)).
+  El sondeo HTTP se ejecuta
   al elegir motor. La detección DOM se incluye en la entrada y se ejecuta al montar el lector.
   Play carga el controlador de reproducción y las fábricas de motores, resaltado y salida de audio.
   Antes de registrar la sesión, el controlador prepara el motor y consulta las voces de MOSS.
@@ -93,7 +96,7 @@ paquete en HTML y con Vite. Ejecuta `pnpm test:examples` para levantar React y A
 CI ejecuta `pnpm size:esm` y `pnpm test:package`. El primer comando controla los imports estáticos
 de `dist/index.js` y el segundo registra los módulos solicitados en Chromium hasta
 `article-voice:ready`. Ambos aplican el límite de 15 000 B min+gzip.
-En #93, la entrada y el lector hasta `ready` midieron 14 998 B min+gzip.
+En #95, la entrada y el lector hasta `ready` midieron 15 000 B min+gzip.
 El [informe de rendimiento](06-calidad/rendimiento.md#lector-montado-hasta-ready-83) detalla la
 medición y los módulos diferidos. Jest excluye `temp/` del descubrimiento de suites.
 

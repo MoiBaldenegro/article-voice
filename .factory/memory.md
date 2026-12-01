@@ -164,3 +164,9 @@ Agrega entradas cortas y fechadas; no borres las de otros salvo que ya no sean c
   por bloques anidados de #92 se conservan. La regresión Chromium usa PCM simulado y
   comprueba intersecciones y HTML intacto. El paquete llega a `article-voice:ready`
   con 15 000 B min+gzip.
+
+- 2026-12-01 · #95. En Chromium, la CSP de RNF-COMP-04 rechazó el módulo `blob:` del
+  AudioWorklet con `AbortError`. `WebAudioOutput` descarta el rechazo. Aunque llegaron tres
+  respuestas PCM, el lector quedó en `playing` en el segmento 0 sin evento de error. Se propuso
+  un constructor p1 para reproducir bajo esa política y manejar fallos de carga. Los cuatro
+  pendientes de #70 siguen en el backlog y el resaltado de #94 ya está cerrado.
