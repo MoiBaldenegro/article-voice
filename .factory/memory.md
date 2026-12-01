@@ -148,3 +148,8 @@ Agrega entradas cortas y fechadas; no borres las de otros salvo que ya no sean c
   lista anidada, y `rangeOf` aplica sus offsets locales al texto concatenado del contenedor.
   Al leer «Cierre de la sección.» se resalta «Introducción de la se». La corrección figura
   en el backlog con una regresión para los tres segmentos y el límite de 15 000 B hasta `ready`.
+
+- 2026-12-01 · #92. DomArticleSource identifica cada tramo con el índice del contenedor y su
+  ordinal entre cortes por bloques anidados. rangeOf comparte la clasificación DOM y normaliza
+  solo el tramo seleccionado. La regresión Chromium con PCM cubre los tres segmentos y el HTML
+  intacto. La suite de paquete midió 14 998 B min+gzip hasta article-voice:ready.

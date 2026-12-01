@@ -99,27 +99,28 @@ describe('DomArticleSource', () => {
     expect(res.candidate.id).toBe('texto');
   });
 
-  it('resuelve cada BlockRef al nodo y deja de resolver si el nodo sale del documento', () => {
+  it('resuelve una referencia de bloque al elemento que lo contiene', () => {
     const doc = load(
       '<body><article id="art"><p id="p1">Un párrafo de prueba con palabras.</p></article></body>',
     );
     const source = new DomArticleSource(doc);
     source.candidates();
-    const ref = source.extract('art')?.blocks[0]?.ref as string;
-    expect(source.resolve(ref)).toBe(doc.getElementById('p1'));
-    doc.getElementById('p1')?.remove();
-    expect(source.resolve(ref)).toBeUndefined();
-    expect(source.resolve('av-b999')).toBeUndefined();
+    const ref = source.extract('art')?.blocks[0]?.ref;
+    const index = Number(ref?.split(':')[0]);
+    expect(source.resolve(index)).toBe(doc.getElementById('p1'));
+    expect(source.resolve(999)).toBeUndefined();
   });
 
   it('mantiene el mismo BlockRef al extraer dos veces y refs distintos por bloque', () => {
-    const doc = load('<body><article id="art"><p>Uno dos.</p><p>Tres cuatro.</p></article></body>');
+    const doc = load(
+      '<body><article id="art">Uno dos.<ul><li>Tres cuatro.</li></ul>Cinco seis.</article></body>',
+    );
     const source = new DomArticleSource(doc);
     source.candidates();
     const first = source.extract('art')?.blocks.map((b) => b.ref);
     const second = source.extract('art')?.blocks.map((b) => b.ref);
     expect(first).toEqual(second);
-    expect(new Set(first).size).toBe(2);
+    expect(new Set(first).size).toBe(3);
   });
 
   it('un id explícito inexistente o vacío sigue RN-03.1/RN-04', () => {

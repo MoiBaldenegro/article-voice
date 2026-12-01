@@ -526,6 +526,49 @@ test('resalta el segmento en lectura sin mutar el DOM del artículo', async ({ p
   expect(await highlighted(page)).toEqual([]);
 });
 
+test('resalta la introducción, la lista anidada y el cierre al reproducir sus segmentos', async ({
+  page,
+}) => {
+  const segments = [
+    'Introducción de la sección.',
+    'Texto de la lista anidada.',
+    'Cierre de la sección.',
+  ];
+  const article = page.locator('#post');
+  const reader = page.locator('#av');
+  const original = await article.evaluate((el, [intro, item, closing]) => {
+    el.innerHTML = `<div>${intro}<ul><li>${item}</li></ul><em>${closing}</em></div>`;
+    return el.outerHTML;
+  }, segments);
+  await reader.evaluate((el: ArticleVoiceElement) => el.refresh());
+
+  const speech = 'http://localhost:4177/v1/audio/speech';
+  const served = new Set<string>();
+  const pcm = Buffer.alloc(48_000 * 2 * 5);
+  await page.route(speech, async (route) => {
+    const { input } = route.request().postDataJSON() as { input: string };
+    await route.fulfill({ contentType: 'audio/pcm', body: pcm });
+    served.add(input);
+  });
+  await page.locator(button('av', 'play')).click();
+  for (const [index, segment] of segments.entries()) {
+    if (index > 0) await reader.getByRole('button', { name: 'Siguiente' }).click();
+    await expect
+      .poll(async () => ({
+        playback: await reader.evaluate((el: ArticleVoiceElement) => [
+          el.state,
+          el.progress?.segment,
+        ]),
+        ranges: await highlighted(page),
+        served: served.has(segment),
+      }))
+      .toEqual({ playback: ['playing', index], ranges: [segment], served: true });
+    expect(await article.evaluate((el) => el.outerHTML)).toBe(original);
+  }
+  await page.locator(button('av', 'stop')).click();
+  expect(await article.evaluate((el) => el.outerHTML)).toBe(original);
+});
+
 test('el resaltado se quita al detener y no aparece con no-highlight', async ({ page }) => {
   await page.locator(button('av', 'play')).click();
   await expect(page.locator(root('av'))).toHaveAttribute('data-state', 'playing');

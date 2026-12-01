@@ -1,7 +1,7 @@
 // DomArticleSource: adaptador DOM. Describe candidatos para ArticleDetector y extrae
 // los bloques de lectura del artículo aplicando RN-02 (menús, scripts, publicidad...).
-// Los BlockRef son opacos: apuntan al nodo mediante un WeakRef propio, así el dominio
-// no retiene nodos del DOM.
+// Cada BlockRef identifica un contenedor y el tramo de texto entre sus cortes.
+// El contenedor se guarda mediante WeakRef, así el dominio no retiene nodos del DOM.
 
 import type { ArticleCandidate, BlockRef } from '../../../libs/reader/src/core-api.js';
 import { DomainValidationError } from '../../../libs/reader/src/core-api.js';
@@ -40,6 +40,7 @@ const CANDIDATE_SELECTOR = 'article, main, [role="main"], [itemprop="articleBody
 
 interface RawBlock {
   readonly el: Element;
+  readonly group: number;
   readonly role: BlockRole;
   readonly text: string;
   readonly words: number;
@@ -62,10 +63,9 @@ function roleOf(tag: string, inherited: BlockRole): BlockRole {
 }
 
 export class DomArticleSource {
-  readonly #refs = new Map<BlockRef, WeakRef<Element>>();
-  readonly #refOf = new WeakMap<Element, BlockRef>();
+  readonly #refs: WeakRef<Element>[] = [];
+  readonly #refOf = new WeakMap<Element, number>();
   readonly #candidateEls = new Map<string, Element>();
-  #nextRef = 1;
   #nextCandidate = 1;
 
   readonly #doc: Document;
@@ -130,7 +130,7 @@ export class DomArticleSource {
     if (!el) return undefined;
     const raw = this.#collect(el);
     const blocks: ContentBlock[] = raw.map((b) => ({
-      ref: this.#refFor(b.el),
+      ref: `${this.#refFor(b.el)}:${b.group}`,
       role: b.role,
       text: b.text,
     }));
@@ -145,42 +145,42 @@ export class DomArticleSource {
     };
   }
 
-  /** Vuelve al nodo de un bloque, o `undefined` si ya no está en el documento. */
-  resolve(ref: BlockRef): Element | undefined {
-    const el = this.#refs.get(ref)?.deref();
-    return el?.isConnected ? el : undefined;
+  /** Devuelve el contenedor de la referencia si todavía existe. */
+  resolve(index: number): Element | undefined {
+    return this.#refs[index]?.deref();
   }
 
-  /** Conserva los l?mites de bloque y las exclusiones durante el resaltado. */
-  isInline(el: Element): boolean {
-    return !BLOCK_TAGS.test(el.tagName.toLowerCase()) && !this.#isExcluded(el);
+  /** Devuelve la etiqueta inline, una cadena vacía si corta el bloque o undefined si se excluye. */
+  inlineTag(el: Element): string | undefined {
+    const tag = el.tagName.toLowerCase();
+    if (this.#isExcluded(el, tag)) return undefined;
+    return BLOCK_TAGS.test(tag) ? '' : tag;
   }
 
-  #refFor(el: Element): BlockRef {
+  #refFor(el: Element): number {
     const known = this.#refOf.get(el);
-    if (known) return known;
-    const ref: BlockRef = `av-b${this.#nextRef++}`;
+    if (known !== undefined) return known;
+    const ref = this.#refs.push(new WeakRef(el)) - 1;
     this.#refOf.set(el, ref);
-    this.#refs.set(ref, new WeakRef(el));
     return ref;
   }
 
   /** RN-02 sobre un elemento (sin mirar a sus ancestros). */
-  #isExcluded(el: Element): boolean {
-    const tag = el.tagName.toLowerCase();
+  #isExcluded(el: Element, tag = el.tagName.toLowerCase()): boolean {
     if (EXCLUDED_TAGS.test(tag)) return true;
     // `code` en bloque: fuera de un texto corrido.
-    if (tag === 'code' && !this.#isTextBlock(el.parentElement)) return true;
+    if (
+      tag === 'code' &&
+      !/^(?:p|li|td|blockquote|h[1-6])$/i.test(el.parentElement?.tagName ?? '')
+    ) {
+      return true;
+    }
     if (el.matches('[hidden],[data-av-skip],[aria-hidden="true"]')) return true;
     return (
       EXCLUDED_ROLES.test(el.getAttribute('role') ?? '') ||
       this.#looksLikeAd(el) ||
       this.#isInvisible(el)
     );
-  }
-
-  #isTextBlock(el: Element | null): boolean {
-    return /^(?:p|li|td|blockquote|h[1-6])$/.test(el?.tagName.toLowerCase() ?? '');
   }
 
   #looksLikeAd(el: Element): boolean {
@@ -220,12 +220,13 @@ export class DomArticleSource {
     const role = roleOf(el.tagName.toLowerCase(), inherited);
     let text = '';
     let linkWords = 0;
+    let group = 0;
 
     const flush = (): void => {
       const clean = text.replace(/\s+/g, ' ').trim();
       if (clean) {
         const words = countWords(clean);
-        out.push({ el, role, text: clean, words, linkWords: Math.min(linkWords, words) });
+        out.push({ el, group, role, text: clean, words, linkWords: Math.min(linkWords, words) });
       }
       text = '';
       linkWords = 0;
@@ -240,10 +241,11 @@ export class DomArticleSource {
       }
       if (node.nodeType !== 1) return;
       const child = node as Element;
-      if (this.#isExcluded(child)) return;
-      const tag = child.tagName.toLowerCase();
-      if (BLOCK_TAGS.test(tag)) {
+      const tag = this.inlineTag(child);
+      if (tag === undefined) return;
+      if (tag === '') {
         flush();
+        group++;
         this.#walk(child, role === 'heading' || role === 'list-item' ? 'paragraph' : role, out);
         return;
       }
@@ -251,10 +253,10 @@ export class DomArticleSource {
         text += ' ';
         return;
       }
-      for (const c of Array.from(child.childNodes)) inline(c, inLink || tag === 'a');
+      child.childNodes.forEach((c) => inline(c, inLink || tag === 'a'));
     };
 
-    for (const c of Array.from(el.childNodes)) inline(c, el.tagName.toLowerCase() === 'a');
+    el.childNodes.forEach((c) => inline(c, el.tagName.toLowerCase() === 'a'));
     flush();
   }
 }

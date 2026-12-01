@@ -3,12 +3,17 @@ import type { DomArticleSource } from './DomArticleSource.js';
 
 /** Convierte los offsets del texto extraído en un rango del DOM, sin mutarlo. */
 export function rangeOf(source: DomArticleSource, span: TextSpan): Range | undefined {
-  const el = source.resolve(span.block);
-  if (!el) return undefined;
-  const pieces: { node: Text | null; start: number; end: number }[] = [];
+  const [index, group] = span.block.split(':').map(Number);
+  if (index === undefined || group === undefined) return undefined;
+  const el = source.resolve(index);
+  if (!el?.isConnected) return undefined;
+  const pieces: { node: Text; start: number; end: number }[] = [];
   let raw = '';
+  let current = 0;
   const visit = (node: Node): void => {
+    if (current > group) return;
     if (node.nodeType === 3) {
+      if (current !== group) return;
       const t = node.textContent ?? '';
       pieces.push({ node: node as Text, start: raw.length, end: raw.length + t.length });
       raw += t;
@@ -16,11 +21,14 @@ export function rangeOf(source: DomArticleSource, span: TextSpan): Range | undef
     }
     if (node.nodeType !== 1) return;
     const child = node as Element;
-    if (!source.isInline(child)) return;
-    const tag = child.tagName.toLowerCase();
+    const tag = source.inlineTag(child);
+    if (tag === undefined) return;
+    if (tag === '') {
+      current++;
+      return;
+    }
     if (tag === 'br') {
-      pieces.push({ node: null, start: raw.length, end: raw.length + 1 });
-      raw += ' ';
+      if (current === group) raw += ' ';
       return;
     }
     for (const c of Array.from(child.childNodes)) visit(c);
@@ -46,11 +54,9 @@ export function rangeOf(source: DomArticleSource, span: TextSpan): Range | undef
   const last = normToRaw[span.end - 1];
   if (first === undefined || last === undefined) return undefined;
 
-  const startIdx = pieces.findIndex((p) => p.node && first >= p.start && first < p.end);
-  const endIdx = pieces.findIndex((p) => p.node && last >= p.start && last < p.end);
-  const a = pieces[startIdx];
-  const b = pieces[endIdx];
-  if (!a?.node || !b?.node) return undefined;
+  const a = pieces.find((p) => first >= p.start && first < p.end);
+  const b = pieces.find((p) => last >= p.start && last < p.end);
+  if (!a || !b) return undefined;
   const range = el.ownerDocument.createRange();
   range.setStart(a.node, first - a.start);
   range.setEnd(b.node, last + 1 - b.start);
