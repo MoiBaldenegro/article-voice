@@ -1,8 +1,8 @@
 # Backlog
 
-Revisión del #91 (2026-12-01) en `main` (`223ea03`), contra la [visión](vision.md), los
+Revisión del #93 (2026-12-01) en `main` (`73357b5`), contra la [visión](vision.md), los
 [requisitos](02-requisitos/srs.md), el [contrato público](04-diseno/contrato-api-publica.md) y el
-[backlog por épicas](08-tareas/backlog.md). El contexto del #91 indica que el backlog de GitHub está
+[backlog por épicas](08-tareas/backlog.md). El contexto de #93 indica que el backlog de GitHub está
 vacío. Los pendientes ya planificados conservan su referencia de origen.
 
 ## Pendientes en orden de prioridad
@@ -10,30 +10,30 @@ vacío. Los pendientes ya planificados conservan su referencia de origen.
 | Prioridad | Trabajo | Criterio de salida |
 | --- | --- | --- |
 | p1 | Elegir el idioma por el artículo o su ancestro (RN-10, planificado en #70). Con `html[lang=en]` y un artículo bajo `lang=es`, se selecciona la voz inglesa. Sin idioma en `html` se emite `AV_UNSUPPORTED_LANGUAGE`. | El idioma explícito del componente prevalece. El artículo o su ancestro más cercano tienen prioridad sobre `html`, en autodetección y con `for` o `target`. |
-| p2 | Corregir el resaltado del texto que sigue a un bloque anidado (RF-19, HU-12 CA-1, #91). | En Chromium, el rango activo coincide con cada segmento antes, dentro y después de una lista anidada. El HTML del artículo queda intacto y el lector sigue dentro de los 15 000 B min+gzip hasta `ready`. |
 | p2 | Actualizar la velocidad durante la sesión de `web-speech` (RF-20/RN-08, planificado en #70). Cambiar de 1 a 1.5 deja la siguiente locución a 1. | La siguiente locución usa la velocidad elegida sin reiniciar la sesión. Se verifican el selector, la propiedad `rate` y la persistencia. |
 | p2 | Aplicar la velocidad de `moss-server` una sola vez (RF-20/RN-08, planificado en #70). A 1.5 se envía `speed: 1.5` y se configura la salida PCM a 1.5. | Un servidor falso que respeta `speed` demuestra que el efecto total coincide con lo elegido, incluso al cambiarlo durante la sesión. |
+| p2 | Excluir los nodos omitidos del resaltado de una frase (RN-02, RF-19, HU-12 CA-1, propuesto en #93). | En Chromium se resalta el texto a ambos lados de un botón o un elemento con `data-av-skip`. Ningún rango activo intersecta el nodo excluido, el HTML queda intacto y el paquete respeta los 15 000 B min+gzip hasta `ready`. |
 | p2 | Medir el tiempo hasta el primer audio y los cortes con `moss-server` real (planificado en #70). Reusar el arnés de #49. | Comando reproducible e informe con p95 de 20 repeticiones y cortes de una narración de 10 minutos, incluidos los límites de segmento. Comparación con ≤ 2 s y cero cortes. |
 
-En Chromium con PCM simulado se reprodujeron tres segmentos de un `<div>` con una lista
-`<ul>` entre dos tramos de texto. Los dos primeros rangos correspondieron a «Introducción de la
-sección.» y «Texto de la lista anidada.». Al saltar a «Cierre de la sección.», el tercer rango en
-`CSS.highlights` devolvió «Introducción de la se». La fuente DOM genera bloques distintos antes y
-después de la lista con la misma referencia. El resolutor aplica los offsets del tercer segmento
-al texto concatenado del contenedor.
+En Chromium con PCM simulado, el párrafo `La frase <button>Compartir</button>sigue aquí.`
+envió «La frase sigue aquí.» a síntesis. El rango en `CSS.highlights` devolvió
+«La frase Compartirsigue aquí.» e intersectó el botón. La extracción omite el nodo según RN-02.
+El resaltado usa un rango continuo entre los dos extremos de la frase e incluye el nodo intercalado.
+La memoria de #34 ya describía esta limitación. #92 corrigió la identificación de los tramos
+alrededor de una lista anidada y su regresión pasa en Chromium.
 
 ## Checklist de producción
 
 - El código integra detección automática y explícita, extracción y segmentación, los motores
   del MVP, controles, resaltado, preferencias, Media Session, interfaz es/en y accesibilidad. El
-  resaltado en contenido anidado, la selección del idioma y la velocidad tienen fallos conocidos.
+  resaltado de frases con nodos excluidos, la selección del idioma y la velocidad tienen fallos conocidos.
 - #87 muestra posición y tiempo restante durante la reproducción y la pausa. #89 añadió Anterior
   y Siguiente al lector (RF-14, HU-08). #90 muestra la duración estimada en el botón inicial en
   es/en (RF-15, HU-01). Las regresiones pasan en Chromium.
 - Pasaron `pnpm verify` (411 pruebas en 29 suites, además de tipos, lint y formato), API Extractor
-  y 21 pruebas de Chromium (15 E2E, 3 de accesibilidad y 3 de paquete) sobre `223ea03`. El build
+  y 22 pruebas de Chromium (16 E2E, 3 de accesibilidad y 3 de paquete) sobre `73357b5`. El build
   de tsup se ejecutó sobre una copia del árbol bajo `temp/` mapeada con `subst` por el fallo de
-  acceso de esbuild a los directorios ancestros en Windows. Se verificaron 14 996 B min+gzip en la
+  acceso de esbuild a los directorios ancestros en Windows. Se verificaron 14 998 B min+gzip en la
   entrada y hasta `article-voice:ready`, dentro del límite de 15 000 B (RNF-PERF-01/12).
 - El [README](../README.md) explica instalación, uso, compilación y pruebas. #49 comprobó síntesis
   con pesos reales y avance de segmentos. La medición de latencia y cortes sigue registrada en #70.

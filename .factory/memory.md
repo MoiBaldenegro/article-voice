@@ -153,3 +153,8 @@ Agrega entradas cortas y fechadas; no borres las de otros salvo que ya no sean c
   ordinal entre cortes por bloques anidados. rangeOf comparte la clasificación DOM y normaliza
   solo el tramo seleccionado. La regresión Chromium con PCM cubre los tres segmentos y el HTML
   intacto. La suite de paquete midió 14 998 B min+gzip hasta article-voice:ready.
+
+- 2026-12-01 · #93. Chromium confirmó la limitación de #34 con el build de #92.
+  Se envía «La frase sigue aquí.» a síntesis y el rango de resaltado incluye el
+  botón «Compartir» intercalado. Quedó propuesto un p2 para sombrear solo los tramos
+  narrados. Los cuatro pendientes ya planificados en #70 siguen en el backlog.

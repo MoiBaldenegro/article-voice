@@ -1,15 +1,17 @@
 # Handoff
 
-- 2026-12-01 · #92 completado como constructor. Las referencias de bloque identifican el
-  contenedor y el tramo de texto separado por bloques anidados. El resaltado aplica los offsets
-  al tramo correspondiente y conserva el HTML del artículo.
-- La regresión falló con el build anterior al resaltar «Introducción de la se» durante el cierre.
-  Con la corrección, Chromium recorre los tres segmentos con PCM simulado, comprueba cada rango de
-  `CSS.highlights` y compara el HTML mientras reproduce y después de detener.
-- Pasaron `pnpm verify` (411 pruebas, 29 suites), `pnpm test:e2e` (16) y `pnpm test:package` (3).
-  La prueba de paquete midió 14 998 B min+gzip hasta `article-voice:ready` (límite de 15 000 B).
-  Para las suites de navegador se usó una copia bajo `temp/issue-92` con `subst` para tsup.
-  Un arnés local cerró los servidores en `finally`. El servidor de paquete usó la ruta real
-  porque Vite/Rolldown rechazaba la ruta mapeada del HTML.
-- Siguiente paso. La fábrica integra y publica los cambios de #92. El siguiente trabajo de producto
-  sigue siendo la precedencia del idioma, ya planificada en #70.
+- 2026-12-01 · #93 completado como planificador. Se revisó `main` en `73357b5`
+  contra la visión, los requisitos y el backlog. Se actualizaron `docs/architecture.md`
+  y `docs/backlog.md`. #92 queda respaldado por la regresión de la lista anidada.
+- Chromium con PCM simulado confirmó que «Compartir» dentro de un botón se omite
+  de la síntesis, aunque el rango en `CSS.highlights` incluye el botón. El resultado
+  propone un p2 de constructor para ese caso. Los cuatro pendientes de #70 conservan
+  su prioridad y referencia en el backlog.
+- Pasaron `pnpm verify` (411 pruebas en 29 suites), API Extractor y las 22 pruebas de
+  Chromium de E2E, accesibilidad y paquete. La entrada y el lector hasta
+  `article-voice:ready` midieron 14 998 B min+gzip. El build en la ruta original
+  falló por acceso a directorios ancestros de esbuild. Se verificó con una copia bajo
+  `temp/issue-93` y `subst`.
+- `productionReady: false`. Siguiente paso de producto: resolver la precedencia del
+  idioma del artículo (p1 de #70). El p2 de resaltado ya cuenta con criterios de salida
+  en `.factory/outbox/result.json`.

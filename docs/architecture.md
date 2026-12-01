@@ -1,6 +1,6 @@
 # Arquitectura
 
-Estado de `main` tras el #90 (`223ea03`), revisado en #91 (2026-12-01). El diseño de referencia está en el
+Estado de `main` tras el #92 (`73357b5`), revisado en #93 (2026-12-01). El diseño de referencia está en el
 [SAD](03-arquitectura/sad.md), los [ADRs](03-arquitectura/adr/README.md) y la
 [arquitectura interna](05-estandares/arquitectura-interna.md).
 
@@ -22,9 +22,11 @@ Estado de `main` tras el #90 (`223ea03`), revisado en #91 (2026-12-01). El dise�
   se pausa el anterior con su cursor y se transfieren los controles de Media Session (#76).
 - **Adaptadores de navegador.** `DomArticleSource` lee la página y permite elegir el artículo por ID
   (`for`) o selector CSS (`target`). `HighlightApiHighlighter` usa CSS Custom Highlight con rangos
-  resueltos a partir de referencias y offsets de los bloques extraídos. La traducción de offsets
-  falla en bloques con texto después de una lista anidada. El [backlog](backlog.md) describe el caso
-  reproducido en #91. `WebAudioOutput` reproduce PCM mediante AudioWorklet. El sondeo HTTP se ejecuta
+  resueltos a partir de referencias y offsets de los bloques extraídos. Desde #92, cada referencia
+  identifica el contenedor y el tramo delimitado por bloques anidados. La resolución normaliza el
+  texto del tramo correspondiente. Un rango continuo todavía puede abarcar un nodo excluido
+  intercalado. El [backlog](backlog.md) describe la reproducción de #93.
+  `WebAudioOutput` reproduce PCM mediante AudioWorklet. El sondeo HTTP se ejecuta
   al elegir motor. La detección DOM se incluye en la entrada y se ejecuta al montar el lector.
   Play carga el controlador de reproducción y las fábricas de motores, resaltado y salida de audio.
   Antes de registrar la sesión, el controlador prepara el motor y consulta las voces de MOSS.
@@ -41,8 +43,9 @@ Estado de `main` tras el #90 (`223ea03`), revisado en #91 (2026-12-01). El dise�
   Web Speech habla con voces locales de `speechSynthesis` y entrega un fragmento de silencio al
   terminar la locución para avanzar el cursor. La sesión pausa y reanuda la locución nativa.
   Si otro lector toma la cola de síntesis del navegador, se cancela la locución anterior y se
-  vuelve a hablar ese segmento cuando recupera el turno. Los cambios de velocidad durante la
-  sesión siguen pendientes (véase el [backlog](backlog.md)).
+  vuelve a hablar ese segmento cuando recupera el turno. Web Speech conserva la velocidad inicial.
+  MOSS la envía en el POST y la aplica también en la salida PCM. La precedencia del idioma del
+  artículo y la velocidad de ambos motores siguen registradas en el [backlog](backlog.md).
   El runtime experimental de MOSS en navegador vive en `spikes/`. Cuando se solicita en el
   elemento distribuido, este informa el uso de Web Speech si puede activar el respaldo, o emite
   `AV_ENGINE_UNAVAILABLE` con `fallback="none"`.
@@ -90,7 +93,7 @@ paquete en HTML y con Vite. Ejecuta `pnpm test:examples` para levantar React y A
 CI ejecuta `pnpm size:esm` y `pnpm test:package`. El primer comando controla los imports estáticos
 de `dist/index.js` y el segundo registra los módulos solicitados en Chromium hasta
 `article-voice:ready`. Ambos aplican el límite de 15 000 B min+gzip.
-En #91, la entrada y el lector hasta `ready` midieron 14 996 B min+gzip.
+En #93, la entrada y el lector hasta `ready` midieron 14 998 B min+gzip.
 El [informe de rendimiento](06-calidad/rendimiento.md#lector-montado-hasta-ready-83) detalla la
 medición y los módulos diferidos. Jest excluye `temp/` del descubrimiento de suites.
 
