@@ -11,7 +11,6 @@ referencia de origen.
 | Prioridad | Trabajo | Criterio de salida |
 | --- | --- | --- |
 | p2 | Aplicar la velocidad de `moss-server` una sola vez (RF-20/RN-08, planificado en #70). A 1.5 se envía `speed: 1.5` y se configura la salida PCM a 1.5. | Un servidor falso que respeta `speed` demuestra que el efecto total coincide con lo elegido, incluso al cambiarlo durante la sesión. |
-| p3 | Actualizar README y landing al 0.2.0 publicado (#60/#61). En #97, npm `latest`=0.2.0 y la URL exacta `article-voice@0.2.0/dist/index.js` en jsDelivr responde HTTP 200; README y landing siguen fijando 0.1.0 y anuncian la 0.2.0 como pendiente. | Snippet, insignia y hero fijan 0.2.0; desaparece la nota «pendiente de publicación en npm»; `pnpm test:landing` en verde. |
 
 ## Checklist de producción
 
@@ -36,11 +35,11 @@ referencia de origen.
 - `productionReady: false` por los fallos conocidos y la latencia de `moss-server`. El contexto recibido
   carece de issues p0.
 
-## Entrega de la 0.2.0 (#60, #61, #63 y #71)
+## Entrega de la 0.2.0 (#60, #61, #63, #71 y #103)
 
 En #97 se confirmó `latest=0.2.0` en npm y HTTP 200 para la URL exacta del módulo
-`article-voice@0.2.0/dist/index.js` en jsDelivr. README y landing siguen fijando 0.1.0 y anuncian
-la 0.2.0 como pendiente de publicación; alinearlos figura en la lista de pendientes (p3).
+`article-voice@0.2.0/dist/index.js` en jsDelivr. #103 fijó ambos snippets a esa versión y actualizó
+la insignia de npm y el aviso de publicación de la landing.
 
 Release usa publicación automática con OIDC. #71 documentó cómo recuperar una ejecución que
 devuelva `ENEEDAUTH`.

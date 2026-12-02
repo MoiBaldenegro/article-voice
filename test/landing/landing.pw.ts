@@ -105,16 +105,26 @@ test('la landing enlaza la versión publicada y presenta las novedades de la 0.2
   page,
 }) => {
   await page.goto(url);
-  const code = await page.locator('#snippet-code').innerText();
-  expect(code).toContain('https://cdn.jsdelivr.net/npm/article-voice@0.1.0/dist/index.js');
-  await expect(page.getByRole('link', { name: 'npm 0.1.0', exact: true })).toHaveAttribute(
+  const cdnSource = 'src="https://cdn.jsdelivr.net/npm/article-voice@0.2.0/dist/index.js"';
+  const npmRelease = 'https://www.npmjs.com/package/article-voice/v/0.2.0';
+  const readme = readFileSync(resolve(root, 'README.md'), 'utf8');
+  expect(readme).toContain(cdnSource);
+  expect(readme).not.toContain('pendiente de publicación en npm');
+  await expect(page.locator('#snippet-code')).toContainText(cdnSource);
+  const hero = page.locator('.hero');
+  await expect(hero.getByRole('link', { name: 'npm 0.2.0', exact: true })).toHaveAttribute(
     'href',
-    'https://www.npmjs.com/package/article-voice/v/0.1.0',
+    npmRelease,
   );
   await expect(page.getByRole('heading', { name: 'Empieza en 1 minuto' })).toBeVisible();
   const release = page.locator('#incluye');
   await expect(release.getByRole('heading', { name: 'Qué trae la 0.2.0' })).toBeVisible();
-  await expect(release).toContainText('La 0.2.0 está pendiente de publicación en npm.');
+  await expect(release).toContainText('La versión 0.2.0 ya está disponible en npm.');
+  await expect(release.getByRole('link', { name: 'versión 0.2.0' })).toHaveAttribute(
+    'href',
+    npmRelease,
+  );
+  await expect(page.locator('main')).not.toContainText('pendiente de publicación en npm');
   await expect(release.getByText('GET /v1/audio/voices', { exact: true })).toBeVisible();
   await expect(release.getByRole('heading', { name: 'Voces locales mejoradas' })).toBeVisible();
   await expect(release).toContainText('del idioma del artículo');

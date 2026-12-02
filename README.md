@@ -44,14 +44,14 @@ import 'article-voice'; // registra <article-voice>
 Sin bundler, usa el módulo ES desde el CDN:
 
 ```html
-<script type="module" src="https://cdn.jsdelivr.net/npm/article-voice@0.1.0/dist/index.js"></script>
+<script type="module" src="https://cdn.jsdelivr.net/npm/article-voice@0.2.0/dist/index.js"></script>
 <article-voice server-url="https://tts.example.com"></article-voice>
 ```
 
 Sin `server-url` el componente lee con la voz del sistema. Un artículo concreto se indica con
 `for="id"` o `target="selector"`.
 
-En la versión 0.2.0, pendiente de publicación en npm, `web-speech` ofrece las voces locales que el
+Desde la versión 0.2.0, `web-speech` ofrece las voces locales que el
 navegador tenga disponibles y prioriza las del idioma del artículo. Por defecto elige una variante
 identificada como Premium, Enhanced, Natural o Neural
 cuando existe. Si no hay una variante mejorada, prioriza la voz predeterminada del navegador entre
