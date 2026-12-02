@@ -34,7 +34,7 @@ const AD_TOKENS =
 
 /** Elementos que cortan el texto en bloques distintos. */
 const BLOCK_TAGS =
-  /^(?:address|article|blockquote|body|dd|details|div|dl|dt|fieldset|figure|h1|h2|h3|h4|h5|h6|hr|li|main|ol|p|section|summary|table|tbody|td|tfoot|th|thead|tr|ul)$/;
+  /^(?:address|article|blockquote|body|dd|details|div|dl|dt|fieldset|figure|h[1-6]|hr|li|main|ol|p|section|summary|table|tbody|td|tfoot|th|thead|tr|ul)$/;
 
 const CANDIDATE_SELECTOR = 'article, main, [role="main"], [itemprop="articleBody"], div, section';
 
@@ -256,7 +256,7 @@ export class DomArticleSource {
       child.childNodes.forEach((c) => inline(c, inLink || tag === 'a'));
     };
 
-    el.childNodes.forEach((c) => inline(c, el.tagName.toLowerCase() === 'a'));
+    el.childNodes.forEach((c) => inline(c, tag === 'a'));
     flush();
   }
 }

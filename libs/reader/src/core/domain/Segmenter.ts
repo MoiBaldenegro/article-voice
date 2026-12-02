@@ -27,27 +27,7 @@ interface Range {
 }
 
 /** Abreviaturas (en minúsculas, sin punto) tras las que un punto no cierra oración. */
-const ABBREVIATIONS: ReadonlySet<string> = new Set([
-  'dr',
-  'dra',
-  'sr',
-  'sra',
-  'srta',
-  'prof',
-  'mr',
-  'mrs',
-  'ms',
-  'vs',
-  'ud',
-  'uds',
-  'aprox',
-  'approx',
-  'pág',
-  'págs',
-  'núm',
-  'ej',
-  'no',
-]);
+const ABBREVIATIONS = /^(?:dra?|sra?|srta|prof|mrs?|ms|vs|uds?|aprox|approx|págs?|núm|ej|no)$/;
 
 function trimRange(text: string, start: number, end: number): Range | null {
   let s = start;
@@ -71,34 +51,24 @@ function rangesFromCuts(text: string, base: Range, cuts: readonly number[]): Ran
 function sentenceRanges(text: string, base: Range): Range[] {
   const slice = text.slice(base.start, base.end);
   const cuts: number[] = [];
-  for (const m of slice.matchAll(/\n+/g)) cuts.push(base.start + m.index + m[0].length);
-  for (const m of slice.matchAll(/[.!?…]+["'”’»)\]]*(?=\s|$)/g)) {
+  for (const m of slice.matchAll(/\n+|[.!?…]+["'”’»)\]]*(?=\s|$)/g)) {
     const endIdx = m.index + m[0].length;
     if (endIdx >= slice.length) continue;
     if (m[0] === '.') {
       const prev = /([\p{L}.]+)$/u.exec(slice.slice(0, m.index))?.[1]?.toLowerCase() ?? '';
-      if (ABBREVIATIONS.has(prev) || /^\p{L}$/u.test(prev) || prev.includes('.')) continue;
+      if (ABBREVIATIONS.test(prev) || /^\p{L}$/u.test(prev) || prev.includes('.')) continue;
     }
     if (m[0].startsWith('.') && /^\s*\p{Ll}/u.test(slice.slice(endIdx))) continue;
     cuts.push(base.start + endIdx);
   }
-  cuts.sort((a, b) => a - b);
   return rangesFromCuts(text, base, cuts);
 }
 
-function clauseRanges(text: string, base: Range): Range[] {
+function matchingRanges(text: string, base: Range, pattern: RegExp): Range[] {
   const slice = text.slice(base.start, base.end);
   const cuts: number[] = [];
-  for (const m of slice.matchAll(/[,;](?=\s)/g)) cuts.push(base.start + m.index + 1);
+  for (const m of slice.matchAll(pattern)) cuts.push(base.start + m.index + m[0].length);
   return rangesFromCuts(text, base, cuts);
-}
-
-function wordRanges(text: string, base: Range): Range[] {
-  const out: Range[] = [];
-  for (const m of text.slice(base.start, base.end).matchAll(/\S+/g)) {
-    out.push({ start: base.start + m.index, end: base.start + m.index + m[0].length });
-  }
-  return out;
 }
 
 export class Segmenter {
@@ -135,8 +105,10 @@ export class Segmenter {
     if (normalized.length <= MAX_SEGMENT_CHARS) return [{ ...range, text: normalized }];
     if (level >= 3) return this.#hardCut(text, range, lang);
 
-    const splitter = [sentenceRanges, clauseRanges, wordRanges][level] as typeof sentenceRanges;
-    const subs = splitter(text, range);
+    const subs =
+      level === 0
+        ? sentenceRanges(text, range)
+        : matchingRanges(text, range, level === 1 ? /[,;](?=\s)/g : /\S+/g);
     if (subs.length <= 1) return this.#cut(text, range, lang, level + 1);
 
     const pieces = subs.flatMap((sub) => this.#cut(text, sub, lang, level + 1));

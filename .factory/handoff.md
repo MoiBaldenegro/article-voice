@@ -1,6 +1,6 @@
 # Handoff
 
-- 2026-12-01 · #102 (constructor). `pnpm test:moss-real --performance` mide 20 arranques y 600 s de PCM con Chromium, MOSS-TTS-Nano ONNX y el servidor de referencia. El informe y el comando están en `docs/06-calidad/rendimiento.md`.
-- El p95 fue 2,772 s frente a 2 s. La narración de segmentos de una oración completó 90 segmentos y registró cero cortes dentro de los segmentos y en sus límites. El primer intento, con segmentos de hasta 280 caracteres, terminó con `AV_SERVER_ERROR`.
-- Pasaron `pnpm verify` (418 pruebas), `pnpm test:moss-real` y el modo de rendimiento. Los dos modos con pesos se ejecutaron en una copia de trabajo bajo `subst` por el acceso de esbuild a los ancestros en este sandbox. Los datos de rendimiento están en `temp/moss-e2e-report.json`.
-- Tras publicar #102, usar el mismo arnés para reducir el p95 a ≤ 2 s y añadir un caso de narración con segmentos de varias oraciones que compruebe la continuidad.
+- 2026-12-02 · #106 (constructor). Pausa, el selector de voz y el indicador de progreso se crean en el módulo diferido al pulsar Play. Detener funciona mientras ese módulo se descarga. Se redujo código repetido en la entrada y se actualizaron las pruebas de accesibilidad, preferencias y reproducción.
+- RNF-PERF-01 y RNF-PERF-12 miden 14 698 B min+gzip, 301 B menos que la línea base y 302 B por debajo del límite de 15 000 B. Chromium solicitó solo `/dist/index.js` hasta `article-voice:ready`. Medición documentada en `docs/06-calidad/rendimiento.md` y adjunta en `temp/issue-106/temp-results-package/`.
+- Pasaron `verify` (418 pruebas), `size:esm`, `api:check`, paquete (3), E2E (18), accesibilidad (3), audio (2), ejemplos (2), landing local (12 y la comprobación de CDN optativa omitida) y la prueba funcional con MOSS real. En el sandbox Windows se compiló bajo `subst` y se ejecutaron por separado las suites que arrancan Vite. Los ajustes para probar los ejemplos quedaron en la copia ignorada.
+- Siguiente paso para la fábrica: ejecutar las validaciones habituales y publicar el cambio de #106. El trabajo posterior ya está planificado en #107 y #103.

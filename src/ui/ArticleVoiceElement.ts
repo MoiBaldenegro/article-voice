@@ -28,23 +28,23 @@ import { browserAdapters } from './browser-adapters.js';
 import { messagesFor, resolveUiLanguage } from './i18n/index.js';
 
 const STYLES = `
-:host { display: inline-block; font-family: var(--av-font, system-ui, sans-serif); color: var(--av-text, #1a1a1a); }
-:host([hidden]) { display: none; }
-[part="root"], [part="controls"] { display: flex; flex-wrap: wrap; gap: 8px; }
-[part="root"] { align-items: center; min-height: 44px; padding: 4px 8px; background: var(--av-surface, #fff); border: 1px solid var(--av-border, #d0d0d0); border-radius: var(--av-radius, 8px); }
-button, select { min-height: 36px; font: inherit; border-radius: var(--av-radius, 8px); }
-button { padding: 0 14px; color: #fff; background: var(--av-accent, #0b5fff); border: 0; cursor: pointer; }
-button:hover:not(:disabled) { background: var(--av-accent-hover, #0847c4); }
-button:disabled { opacity: 0.6; cursor: not-allowed; }
-button:focus-visible, select:focus-visible { outline: 2px solid var(--av-accent, #0b5fff); outline-offset: 2px; }
-button:focus-visible { box-shadow: 0 0 0 4px var(--av-surface, #fff); }
-[hidden] { display: none !important; }
-label { display: inline-flex; align-items: center; gap: 4px; font-size: 0.875rem; }
-select { color: inherit; background: var(--av-surface, #fff); border: 1px solid var(--av-border, #d0d0d0); }
-p, [part="progress"] { margin: 0; font-size: 0.875rem; color: var(--av-text-secondary, #595959); }
-[part="error"] { color: #b00020; }
-.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+:host{display:inline-block;font-family:var(--av-font,system-ui,sans-serif);color:var(--av-text,#1a1a1a)}
+:host([hidden]){display:none}
+[part=root],[part=controls]{display:flex;flex-wrap:wrap;gap:8px}
+[part=root]{align-items:center;min-height:44px;padding:4px 8px;background:var(--av-surface,#fff);border:1px solid var(--av-border,#d0d0d0);border-radius:var(--av-radius,8px)}
+button,select{min-height:36px;font:inherit;border-radius:var(--av-radius,8px)}
+button{padding:0 14px;color:#fff;background:var(--av-accent,#0b5fff);border:0;cursor:pointer}
+button:hover:not(:disabled){background:var(--av-accent-hover,#0847c4)}
+button:disabled{opacity:.6;cursor:not-allowed}
+button:focus-visible,select:focus-visible{outline:2px solid var(--av-accent,#0b5fff);outline-offset:2px}
+button:focus-visible{box-shadow:0 0 0 4px var(--av-surface,#fff)}
+[hidden]{display:none!important}
+label{display:inline-flex;align-items:center;gap:4px;font-size:.875rem}
+select{color:inherit;background:var(--av-surface,#fff);border:1px solid var(--av-border,#d0d0d0)}
+p,[part=progress]{margin:0;font-size:.875rem;color:var(--av-text-secondary,#595959)}
+[part=error]{color:#b00020}
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 `;
 
 const RATE_OPTIONS = [0.75, 1, 1.25, 1.5, 1.75, 2];
@@ -149,15 +149,11 @@ export class ArticleVoiceElement extends BaseElement {
     controls: HTMLElement;
     meta: HTMLElement;
     play: HTMLButtonElement;
-    pause: HTMLButtonElement;
     stop: HTMLButtonElement;
-    progress: HTMLElement;
     live: HTMLElement;
     alert: HTMLElement;
     speed: HTMLSelectElement;
     speedLabel: HTMLLabelElement;
-    voiceSelect: HTMLSelectElement;
-    voiceLabel: HTMLLabelElement;
   } | null = null;
   #prefRate: number | undefined;
   #prefVoice: string | undefined;
@@ -377,7 +373,10 @@ export class ArticleVoiceElement extends BaseElement {
       this.#playback = createPlayback(this, adapters, {
         rate: () => this.#effectiveRate(),
         preferredVoice: () => this.#prefVoice,
-        voiceControls: () => this.#parts,
+        chooseVoice: (voice) => {
+          this.#prefVoice = voice;
+          this.preferences.save({ voice });
+        },
         fallback: (active) => {
           this.#active = active;
           this.#syncUi();
@@ -422,9 +421,7 @@ export class ArticleVoiceElement extends BaseElement {
       return el;
     };
     const play = button('play', () => void this.play().catch(() => undefined));
-    const pause = button('pause', () => this.pause());
     const stop = button('stop', () => this.stop());
-    const progress = part('div', 'progress');
     const meta = part('p', 'meta');
     // Región en vivo siempre presente: anuncia cada cambio de estado una sola vez.
     const live = doc.createElement('div');
@@ -436,33 +433,21 @@ export class ArticleVoiceElement extends BaseElement {
     const speed = part('select', 'speed');
     for (const v of RATE_OPTIONS) speed.append(new Option(`${v}×`, String(v)));
     speed.addEventListener('change', () => this.#chooseRate(Number(speed.value)));
-    const voiceSelect = part('select', 'voice');
-    voiceSelect.addEventListener('change', () => this.#chooseVoice(voiceSelect.value));
-    const label = (name: string, select: HTMLSelectElement) => {
-      const el = part('label', name);
-      el.append(doc.createElement('span'), select);
-      return el;
-    };
-    const speedLabel = label('speed-label', speed);
-    const voiceLabel = label('voice-label', voiceSelect);
-    voiceLabel.hidden = true;
-    controls.append(play, pause, stop);
-    wrapper.append(controls, speedLabel, voiceLabel, progress, meta, alert, live);
+    const speedLabel = part('label', 'speed-label');
+    speedLabel.append(doc.createElement('span'), speed);
+    controls.append(play, stop);
+    wrapper.append(controls, speedLabel, meta, alert, live);
     root.append(style, wrapper);
     this.#parts = {
       root: wrapper,
       controls,
       meta,
       play,
-      pause,
       stop,
-      progress,
       live,
       alert,
       speed,
       speedLabel,
-      voiceSelect,
-      voiceLabel,
     };
   }
 
@@ -590,12 +575,6 @@ export class ArticleVoiceElement extends BaseElement {
     this.#applyRate();
   }
 
-  #chooseVoice(value: string): void {
-    if (value === '') return;
-    this.#prefVoice = value; // se aplica en la siguiente narraci�n
-    this.preferences.save({ voice: value });
-  }
-
   #syncSpeed(): void {
     const speed = this.#parts?.speed;
     if (!speed) return;
@@ -631,19 +610,14 @@ export class ArticleVoiceElement extends BaseElement {
     p.play.hidden = playing || preparing;
     p.play.disabled = !this.#article || !this.#active;
     p.play.textContent =
-      s === 'paused'
-        ? t.resume
-        : t.play + (this.#article ? ` · ${Math.ceil(this.#durationMs / 60_000)} min` : '');
-    p.pause.textContent = t.pause;
+      t.play + (this.#article ? ` · ${Math.ceil(this.#durationMs / 60_000)} min` : '');
     p.stop.textContent = t.stop;
     p.speedLabel.firstElementChild!.textContent = t.speed;
-    p.voiceLabel.firstElementChild!.textContent = t.voice;
     p.speed.disabled = preparing;
-    p.pause.hidden = !playing;
     p.stop.hidden = !p.play.hidden && s !== 'paused';
     p.controls.setAttribute('aria-label', t.group);
     p.root.setAttribute('aria-busy', String(preparing));
-    this.#playback?.renderProgress(p.progress, language, p.controls);
+    this.#playback?.render(p, language);
     p.alert.textContent =
       s === 'error'
         ? (this.#playback?.errorMessage(language, this.#errorCode) ?? t.genericError)

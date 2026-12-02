@@ -61,9 +61,11 @@ function isEligible(c: ArticleCandidate): boolean {
   return c.excluded !== true && !EXCLUDED_TAGS.has(c.tag.toLowerCase());
 }
 
-function only<T>(items: readonly T[]): T | undefined {
-  return items.length === 1 ? items[0] : undefined;
-}
+const priorityRules: ReadonlyArray<readonly [DetectionRule, (c: ArticleCandidate) => boolean]> = [
+  ['single-article', (c) => c.tag === 'article'],
+  ['article-body', (c) => c.isArticleBody === true],
+  ['single-main', (c) => c.tag === 'main'],
+];
 
 export class ArticleDetector {
   detect(input: DetectInput): DetectionResult {
@@ -79,14 +81,10 @@ export class ArticleDetector {
     const eligible = candidates.filter(isEligible);
     if (eligible.length === 0) return { ok: false, code: 'AV_ARTICLE_NOT_FOUND' };
 
-    const article = only(eligible.filter((c) => c.tag === 'article'));
-    if (article) return this.#check(article, 'single-article', minWords);
-
-    const body = only(eligible.filter((c) => c.isArticleBody === true));
-    if (body) return this.#check(body, 'article-body', minWords);
-
-    const main = only(eligible.filter((c) => c.tag === 'main'));
-    if (main) return this.#check(main, 'single-main', minWords);
+    for (const [rule, matches] of priorityRules) {
+      const [candidate, other] = eligible.filter(matches);
+      if (candidate && !other) return this.#check(candidate, rule, minWords);
+    }
 
     // Desempate estable: gana el primero en orden de documento.
     let best = eligible[0] as ArticleCandidate;

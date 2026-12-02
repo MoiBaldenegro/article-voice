@@ -29,6 +29,10 @@ function esOne(word: string, o: EsOptions): string {
   return word;
 }
 
+function joinWords(first: string, second: string): string {
+  return first && second ? `${first} ${second}` : first || second;
+}
+
 function es999(n: number, o: EsOptions): string {
   if (n === 100) return 'cien';
   const h = Math.floor(n / 100);
@@ -40,7 +44,7 @@ function es999(n: number, o: EsOptions): string {
   const tens = ES_TENS[Math.floor(r / 10)] as string;
   const tail =
     r < 30 ? esOne(ES_SMALL[r] as string, o) : r % 10 === 0 ? tens : `${tens} y ${esOne(unit, o)}`;
-  return head ? `${head} ${tail}` : tail;
+  return joinWords(head, tail);
 }
 
 export function spanishCardinal(n: number, o: EsOptions = {}): string {
@@ -49,16 +53,12 @@ export function spanishCardinal(n: number, o: EsOptions = {}): string {
     const m = Math.floor(n / 1_000_000);
     const r = n % 1_000_000;
     const head = m === 1 ? 'un millón' : `${spanishCardinal(m, { apo: true })} millones`;
-    return r > 0 ? `${head} ${spanishCardinal(r, o)}` : head;
+    return joinWords(head, r ? spanishCardinal(r, o) : '');
   }
   const th = Math.floor(n / 1000);
   const r = n % 1000;
-  const parts: string[] = [];
-  if (th > 0) {
-    parts.push(th === 1 ? 'mil' : `${es999(th, { fem: o.fem === true, apo: true })} mil`);
-  }
-  if (r > 0) parts.push(es999(r, o));
-  return parts.join(' ');
+  const head = th === 0 ? '' : th === 1 ? 'mil' : `${es999(th, { ...o, apo: true })} mil`;
+  return joinWords(head, es999(r, o));
 }
 
 const ES_ORD_UNITS = ' primero segundo tercero cuarto quinto sexto séptimo octavo noveno'.split(
@@ -93,7 +93,7 @@ function en999(n: number): string {
   const u = r % 10;
   const tens = EN_TENS[Math.floor(r / 10)] as string;
   const tail = r < 20 ? EN_SMALL[r] : u ? `${tens}-${EN_SMALL[u]}` : tens;
-  return head ? `${head} ${tail}` : (tail as string);
+  return joinWords(head, tail as string);
 }
 
 export function englishCardinal(n: number): string {
@@ -133,13 +133,11 @@ export function englishOrdinal(n: number): string {
 /** Año hablado en inglés: 1999 → "nineteen ninety-nine", 2005 → "two thousand five". */
 export function englishYear(y: number): string {
   if (y >= 2000 && y <= 2009)
-    return y === 2000 ? 'two thousand' : `two thousand ${englishCardinal(y - 2000)}`;
+    return joinWords('two thousand', y === 2000 ? '' : englishCardinal(y - 2000));
   if (y < 1000 || y > 9999) return englishCardinal(y);
   const hi = Math.floor(y / 100);
   const lo = y % 100;
-  if (lo === 0) return `${englishCardinal(hi)} hundred`;
-  if (lo < 10) return `${englishCardinal(hi)} oh ${englishCardinal(lo)}`;
-  return `${englishCardinal(hi)} ${englishCardinal(lo)}`;
+  return `${englishCardinal(hi)} ${lo ? (lo < 10 ? 'oh ' : '') + englishCardinal(lo) : 'hundred'}`;
 }
 
 export function spellDigits(digits: string, lang: NumberLang): string {

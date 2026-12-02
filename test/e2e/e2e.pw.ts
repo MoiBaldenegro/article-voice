@@ -157,6 +157,7 @@ test('stop durante la descarga del módulo de reproducción permite volver a pul
     await page.locator(button('av', 'play')).click();
     await request;
     await expect(page.locator(root('av'))).toHaveAttribute('data-state', 'preparing');
+    await expect(page.locator(button('av', 'pause'))).toHaveCount(0);
     await page.locator(button('av', 'stop')).click();
     await expect(page.locator(root('av'))).toHaveAttribute('data-state', 'idle');
   } finally {
@@ -164,6 +165,7 @@ test('stop durante la descarga del módulo de reproducción permite volver a pul
   }
   await page.locator(button('av', 'play')).click();
   await expect(page.locator(root('av'))).toHaveAttribute('data-state', 'playing');
+  await expect(page.locator(button('av', 'pause'))).toBeVisible();
   await page.locator(button('av', 'stop')).click();
   await expect(page.locator(root('av'))).toHaveAttribute('data-state', 'idle');
 });
@@ -319,7 +321,7 @@ for (const [language, remaining, previousName, nextName] of [
     };
 
     try {
-      await expect(indicator).toBeEmpty();
+      await expect(indicator).toBeHidden();
       await expect(previous).toBeHidden();
       await expect(next).toBeHidden();
       const firstSynthesis = synthesisRequest();

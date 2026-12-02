@@ -123,9 +123,7 @@ describe('preferencias de velocidad y voz', () => {
     const first = make();
     document.body.append(first.el);
     await first.el.ready;
-    expect(first.el.shadowRoot?.querySelector('[part="voice-label"]')?.hasAttribute('hidden')).toBe(
-      true,
-    );
+    expect(first.el.shadowRoot?.querySelector('[part="voice-label"]')).toBeNull();
     await first.el.play();
     const voice = sel(first.el, 'voice');
     expect(voice.options).toHaveLength(2);

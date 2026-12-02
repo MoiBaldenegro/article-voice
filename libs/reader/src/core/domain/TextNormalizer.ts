@@ -7,7 +7,9 @@ import type { LanguageCode } from './value-objects/Language.js';
 import {
   MAX_SPELLABLE,
   type NumberLang,
+  type EsOptions,
   cardinal,
+  englishCardinal,
   englishOrdinal,
   englishYear,
   spanishCardinal,
@@ -125,20 +127,18 @@ function dateWords(y: number, mo: number, d: number, lang: NumberLang): string {
 }
 
 function dates(text: string, lang: NumberLang): string {
-  const valid = (y: number, mo: number, d: number): boolean =>
-    mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && y >= 1000;
+  const replace = (all: string, year: string, month: string, day: string): string => {
+    const y = +year;
+    const m = +month;
+    const d = +day;
+    return m >= 1 && m <= 12 && d >= 1 && d <= 31 && y >= 1000 ? dateWords(y, m, d, lang) : all;
+  };
   return text
-    .replace(
-      /(?<![\d/-])(\d{4})-(\d{2})-(\d{2})(?![\d/-])/g,
-      (all, y: string, mo: string, d: string) =>
-        valid(+y, +mo, +d) ? dateWords(+y, +mo, +d, lang) : all,
-    )
+    .replace(/(?<![\d/-])(\d{4})-(\d{2})-(\d{2})(?![\d/-])/g, replace)
     .replace(
       /(?<![\d/.-])(\d{1,2})\/(\d{1,2})\/(\d{4})(?![\d/])/g,
-      (all, a: string, b: string, y: string) => {
-        const [d, mo] = lang === 'es' ? [+a, +b] : [+b, +a];
-        return valid(+y, mo, d) ? dateWords(+y, mo, d, lang) : all;
-      },
+      (all, a: string, b: string, y: string) =>
+        lang === 'es' ? replace(all, y, b, a) : replace(all, y, a, b),
     );
 }
 
@@ -158,9 +158,9 @@ function times(text: string, lang: NumberLang): string {
         return `${art} ${hourWord} y ${spanishCardinal(min)}`;
       }
       const suffix = ap ? ` ${ap.toLowerCase()} m` : '';
-      const hw = cardinal(hour, 'en');
+      const hw = englishCardinal(hour);
       if (min === 0) return ap ? `${hw}${suffix}` : hour === 0 ? 'zero hundred' : `${hw} o'clock`;
-      const words = cardinal(min, 'en');
+      const words = englishCardinal(min);
       const mw = min < 10 ? `oh ${words}` : words;
       return `${hw} ${mw}${suffix}`;
     },
@@ -205,7 +205,7 @@ function money(text: string, lang: NumberLang): string {
 
 function percents(text: string, lang: NumberLang): string {
   return text.replace(/(\d+(?:[.,]\d+)*)\s?%/g, (all, n: string) => {
-    const words = numberWords(n, lang, {});
+    const words = numberWords(n, lang);
     if (words === null) return all;
     return `${words} ${lang === 'es' ? 'por ciento' : 'percent'}`;
   });
@@ -238,21 +238,17 @@ function abbreviations(text: string, lang: NumberLang): string {
 
 // --- Números --------------------------------------------------------------
 
-function numberWords(
-  token: string,
-  lang: NumberLang,
-  o: { fem?: boolean; apo?: boolean },
-): string | null {
+function numberWords(token: string, lang: NumberLang, options?: EsOptions): string | null {
   const parsed = parseNumber(token, lang);
   if (!parsed) return null;
   const whole = Number(parsed.int);
   if (!isSpellable(whole)) return spellDigits(parsed.int, lang);
-  const intWords = cardinal(whole, lang, parsed.frac === undefined ? o : {});
+  const intWords = cardinal(whole, lang, parsed.frac === undefined ? options : undefined);
   if (parsed.frac === undefined) return intWords;
   const point = lang === 'es' ? 'coma' : 'point';
   const f = parsed.frac;
   const fracWords =
-    f.startsWith('0') || f.length > 9 ? spellDigits(f, lang) : cardinal(Number(f), lang, {});
+    f.startsWith('0') || f.length > 9 ? spellDigits(f, lang) : cardinal(Number(f), lang);
   return `${intWords} ${point} ${fracWords}`;
 }
 
@@ -264,13 +260,13 @@ function numbers(text: string, lang: NumberLang): string {
       const opts =
         lang === 'es' && next && !ES_FUNCTION_WORDS.test(next)
           ? { fem: /as$/i.test(next) && !ES_MASCULINE_AS.test(next), apo: true }
-          : {};
+          : undefined;
       // Formato raro (p. ej. "1.2.3"): leer cada grupo por separado.
       const words =
         numberWords(token, lang, opts) ??
         token
           .split(/[.,]/)
-          .map((g) => numberWords(g, lang, {}) ?? g)
+          .map((g) => numberWords(g, lang) ?? g)
           .join(' ');
       const sign = minus ? (lang === 'es' ? 'menos ' : 'minus ') : '';
       return `${sign}${words}`;

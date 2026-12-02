@@ -110,9 +110,11 @@ describe('<article-voice> i18n', () => {
     const el = make('en');
     await el.ready;
     expect(q<HTMLButtonElement>(el, '[part="play"]').textContent).toBe('Listen · 1 min');
-    expect(q<HTMLButtonElement>(el, '[part="pause"]').textContent).toBe('Pause');
     expect(q<HTMLButtonElement>(el, '[part="stop"]').textContent).toBe('Stop');
     expect(q(el, '[part="controls"]').getAttribute('aria-label')).toBe('Listen to this article');
+    await el.play();
+    expect(q<HTMLButtonElement>(el, '[part="pause"]').textContent).toBe('Pause');
+    expect(q(el, '[part="voice-label"] span').textContent).toBe('Voice');
     el.remove();
   });
 
@@ -134,7 +136,7 @@ describe('<article-voice> accesibilidad', () => {
     const el = make('es');
     await el.ready;
     expect(q(el, '[part="controls"]').getAttribute('role')).toBe('group');
-    for (const part of ['play', 'pause', 'stop']) {
+    for (const part of ['play', 'stop']) {
       const b = q<HTMLButtonElement>(el, `button[part="${part}"]`);
       expect(b.type).toBe('button');
       expect((b.textContent ?? '').length).toBeGreaterThan(0);
@@ -143,6 +145,10 @@ describe('<article-voice> accesibilidad', () => {
     expect(live.getAttribute('aria-live')).toBe('polite');
     expect(live.getAttribute('aria-atomic')).toBe('true');
     expect(q(el, '[part="root"]').getAttribute('aria-busy')).toBe('false');
+    await el.play();
+    const pause = q<HTMLButtonElement>(el, 'button[part="pause"]');
+    expect(pause.type).toBe('button');
+    expect(pause.textContent).toBe('Pausar');
     el.remove();
   });
 
@@ -184,7 +190,7 @@ describe('<article-voice> accesibilidad', () => {
     await el.ready;
     const root = q<HTMLElement>(el, '[part="root"]');
     expect(root.dataset['state']).toBe('idle');
-    expect(q<HTMLElement>(el, '[part="pause"]').hidden).toBe(true);
+    expect(el.shadowRoot?.querySelector('[part="pause"],[part="progress"]')).toBeNull();
     await el.play();
     await flush();
     expect(root.dataset['state']).toBe('playing');
@@ -192,6 +198,7 @@ describe('<article-voice> accesibilidad', () => {
     expect(q<HTMLElement>(el, '[part="pause"]').hidden).toBe(false);
     el.pause();
     expect(root.dataset['state']).toBe('paused');
+    expect(q<HTMLElement>(el, '[part="pause"]').hidden).toBe(true);
     el.remove();
   });
 });

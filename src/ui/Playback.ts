@@ -30,6 +30,7 @@ import type {
 } from './ArticleVoiceElement.js';
 
 import type { PlaybackAdapters } from './browser-adapters.js';
+import type { UiLanguage } from './i18n/index.js';
 
 const playbackErrors: Record<string, Record<string, string>> = {
   es: {
@@ -51,12 +52,53 @@ const playbackErrors: Record<string, Record<string, string>> = {
 interface PlaybackUi {
   rate(): PlaybackRate;
   preferredVoice(): string | undefined;
-  voiceControls(): { voiceSelect: HTMLSelectElement; voiceLabel: HTMLLabelElement } | null;
+  chooseVoice(voice: string): void;
   fallback(active: ActiveEngine): void;
   setState(state: ArticleVoiceState): void;
   emit(type: string, detail: unknown): void;
   reportError(error: unknown): void;
   error(code: string | undefined): void;
+}
+
+interface ReaderControls {
+  controls: HTMLElement;
+  play: HTMLButtonElement;
+  stop: HTMLButtonElement;
+  meta: HTMLElement;
+}
+
+function button(doc: Document, name: string, click: () => void): HTMLButtonElement {
+  const el = doc.createElement('button');
+  el.type = 'button';
+  el.setAttribute('part', name);
+  el.addEventListener('click', click);
+  return el;
+}
+
+function createControls(
+  { controls, stop, meta }: ReaderControls,
+  element: ArticleVoiceElement,
+  ui: PlaybackUi,
+) {
+  const doc = controls.ownerDocument;
+  const pause = button(doc, 'pause', () => element.pause());
+  stop.before(pause);
+
+  const voiceSelect = doc.createElement('select');
+  voiceSelect.setAttribute('part', 'voice');
+  voiceSelect.addEventListener('change', () => {
+    if (voiceSelect.value !== '') ui.chooseVoice(voiceSelect.value);
+  });
+  const voiceLabel = doc.createElement('label');
+  voiceLabel.setAttribute('part', 'voice-label');
+  voiceLabel.hidden = true;
+  const voiceCaption = doc.createElement('span');
+  voiceLabel.append(voiceCaption, voiceSelect);
+
+  const progress = doc.createElement('div');
+  progress.setAttribute('part', 'progress');
+  meta.before(voiceLabel, progress);
+  return { pause, voiceSelect, voiceLabel, voiceCaption, progress };
 }
 
 const MEDIA_ACTIONS = ['play', 'pause', 'stop', 'previoustrack', 'nexttrack'] as const;
@@ -95,6 +137,7 @@ export class Playback {
   #lastCursor = -1;
   #highlighted = -1;
   #userStopped = false;
+  #controls?: ReturnType<typeof createControls>;
   #segmentButtons?: { previous: HTMLButtonElement; next: HTMLButtonElement };
 
   constructor(
@@ -110,7 +153,17 @@ export class Playback {
     return { segment, segments, remainingMs };
   }
 
-  renderProgress(element: HTMLElement, language: string, controls: HTMLElement): void {
+  render(parts: ReaderControls, language: UiLanguage): void {
+    const controls = (this.#controls ??= createControls(parts, this.element, this.ui));
+    const state = this.element.state;
+    if (state === 'paused') parts.play.textContent = language === 'es' ? 'Reanudar' : 'Resume';
+    controls.pause.hidden = state !== 'playing';
+    controls.pause.textContent = language === 'es' ? 'Pausar' : 'Pause';
+    controls.voiceCaption.textContent = language === 'es' ? 'Voz' : 'Voice';
+    this.#renderProgress(controls.progress, language, parts.controls);
+  }
+
+  #renderProgress(element: HTMLElement, language: string, controls: HTMLElement): void {
     if (!this.#isActive()) {
       if (this.#segmentButtons) {
         this.#segmentButtons.previous.hidden = true;
@@ -136,15 +189,9 @@ export class Playback {
   }
 
   #createSegmentButtons(controls: HTMLElement) {
-    const button = (name: string, click: () => void) => {
-      const el = controls.ownerDocument.createElement('button');
-      el.type = 'button';
-      el.setAttribute('part', name);
-      el.addEventListener('click', click);
-      return el;
-    };
-    const previous = button('previous', () => this.element.previous());
-    const next = button('next', () => this.element.next());
+    const doc = controls.ownerDocument;
+    const previous = button(doc, 'previous', () => this.element.previous());
+    const next = button(doc, 'next', () => this.element.next());
     controls.append(previous, next);
     return { previous, next };
   }
@@ -180,7 +227,7 @@ export class Playback {
   }
 
   #syncVoices(available: readonly VoiceId[]): void {
-    const parts = this.ui.voiceControls();
+    const parts = this.#controls;
     if (!parts) return;
     const ids = available.map((voice) => voice.value);
     const select = parts.voiceSelect;

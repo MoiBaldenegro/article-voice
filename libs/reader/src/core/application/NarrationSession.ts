@@ -10,8 +10,6 @@ import type { SpeechEngine } from '../domain/outbound/SpeechEngine.port.js';
 
 export const DEFAULT_LOOKAHEAD = 2;
 
-class SessionError extends DomainError {}
-
 export class NarrationSession {
   #controller = new AbortController();
   #waiters: (() => void)[] = [];
@@ -197,10 +195,7 @@ export class NarrationSession {
     }
     if (signal.aborted) return;
     if (held === undefined) {
-      throw new SessionError('AV_SYNTHESIS_FAILED', 'El motor no produjo audio', {
-        recoverable: true,
-        details: { segment: index },
-      });
+      throw new Error('El motor no produjo audio');
     }
     this.#audio.enqueue(index, held, true);
   }

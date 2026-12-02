@@ -67,10 +67,7 @@ export class SelectEngine {
       if (!input.serverUrl) throw unavailable('engine="moss-server" requiere server-url');
       return { kind: 'moss-server', fallback: false };
     }
-    if (requested === 'web-speech') {
-      await this.#assertSystemVoice();
-      return systemVoice(false);
-    }
+    if (requested === 'web-speech') return this.#systemVoice();
 
     // auto
     if (!input.serverUrl) return this.#systemVoiceFallback('auto', 'no-server-url', allowFallback);
@@ -87,14 +84,7 @@ export class SelectEngine {
     if (!allowFallback) {
       throw unavailable('Ningún motor disponible y fallback="none"', { reason });
     }
-    await this.#assertSystemVoice();
-    this.#onFallback?.({
-      from,
-      to: 'web-speech',
-      reason,
-      label: SYSTEM_VOICE_LABEL,
-    });
-    return systemVoice(true);
+    return this.#systemVoice({ from, reason });
   }
 
   async #safeProbe(url: string, signal?: AbortSignal): Promise<boolean> {
@@ -105,14 +95,16 @@ export class SelectEngine {
     }
   }
 
-  async #assertSystemVoice(): Promise<void> {
+  async #systemVoice(
+    fallback?: Pick<FallbackEvent, 'from' | 'reason'>,
+  ): Promise<SelectEngineOutput> {
     const caps = await this.#capabilities.detect();
     if (!caps.speechSynthesis) throw unavailable('Este dispositivo no tiene voz del sistema');
+    const kind = 'web-speech';
+    const label = SYSTEM_VOICE_LABEL;
+    if (fallback) this.#onFallback?.({ ...fallback, to: kind, label });
+    return { kind, fallback: fallback !== undefined, label };
   }
-}
-
-function systemVoice(fallback: boolean): SelectEngineOutput {
-  return { kind: 'web-speech', fallback, label: SYSTEM_VOICE_LABEL };
 }
 
 function unavailable(message: string, details?: Record<string, unknown>): EngineUnavailableError {

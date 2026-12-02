@@ -108,6 +108,22 @@ viaja en la entrada y el resaltado se inicializa con la reproducción. El peso h
 `ready` baja 2 709 B respecto a #80. `api:check` confirma la API pública y las pruebas
 de paquete y E2E cubren el montaje, la reproducción y el resaltado.
 
+### Holgura de entrada y montaje (#106)
+
+Medición del 2 de diciembre de 2026 en Windows con Node 26.13.0, pnpm 10.8.0, tsup 9.0.0,
+esbuild 0.28.2 y Chromium de Playwright 1.65.1. Para reproducirla, ejecuta
+`pnpm size:esm` y `pnpm test:package` según el procedimiento anterior.
+
+| Medición min+gzip | Antes de #106 | #106 | Límite | Margen |
+| --- | ---: | ---: | ---: | ---: |
+| Entrada con imports estáticos (RNF-PERF-01) | 14 999 B | **14 698 B** | 15 000 B | 302 B |
+| Hasta `article-voice:ready` (RNF-PERF-12) | 14 999 B | **14 698 B** | 15 000 B | 302 B |
+
+Chromium registró únicamente `/dist/index.js` en `esm-hasta-ready.json`. El módulo de
+reproducción crea Pausa, el selector de voz y el indicador de progreso tras la primera
+solicitud de reproducción. Detener sigue disponible durante la descarga del módulo.
+También se redujo la duplicación al elegir el artículo y el motor, segmentar y normalizar texto.
+
 ## Presupuestos de la voz
 
 | ID | Métrica | Objetivo | Cómo se mide |
