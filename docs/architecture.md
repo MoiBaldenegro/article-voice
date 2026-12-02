@@ -1,6 +1,6 @@
 # Arquitectura
 
-Estado de `main` tras el #94 (`8deb55d`), revisado en #95 (2026-12-01). El diseño de referencia está en el
+Estado de `main` tras el #98 (`c32655d`), revisado en #97 (2026-12-01). El diseño de referencia está en el
 [SAD](03-arquitectura/sad.md), los [ADRs](03-arquitectura/adr/README.md) y la
 [arquitectura interna](05-estandares/arquitectura-interna.md).
 
@@ -97,7 +97,7 @@ paquete en HTML y con Vite. Ejecuta `pnpm test:examples` para levantar React y A
 CI ejecuta `pnpm size:esm` y `pnpm test:package`. El primer comando controla los imports estáticos
 de `dist/index.js` y el segundo registra los módulos solicitados en Chromium hasta
 `article-voice:ready`. Ambos aplican el límite de 15 000 B min+gzip.
-En #95, la entrada y el lector hasta `ready` midieron 15 000 B min+gzip.
+En #96, la entrada y el lector hasta `ready` midieron 14 999 B min+gzip.
 El [informe de rendimiento](06-calidad/rendimiento.md#lector-montado-hasta-ready-83) detalla la
 medición y los módulos diferidos. Jest excluye `temp/` del descubrimiento de suites.
 
@@ -110,5 +110,5 @@ Release se ejecuta en `main`, guarda el tarball tras comprobar que npm puede ins
 importarlo, y usa `scripts/publish.cjs` para publicar las versiones ausentes con npm y OIDC. El
 publicador tiene pruebas propias con `node --test scripts/publish.test.cjs`. Pages se activa tras un
 Release exitoso o manualmente, verifica en jsDelivr el módulo fijado en el snippet y prueba la URL
-publicada después del despliegue. Consulta el [pipeline de CI/CD](07-operacion/ci-cd.md), el
+publicada después del despliegue. Desde #98, el despliegue se reintenta hasta tres veces sin volver a subir el artefacto para tolerar el fallo intermitente de GitHub al listar el artefacto recién subido. Consulta el [pipeline de CI/CD](07-operacion/ci-cd.md), el
 [runbook de publicación](07-operacion/runbooks.md) y el [estado de la entrega](backlog.md).
