@@ -3,7 +3,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ArticleDetector, MinWords } from '../../../libs/reader/src/core-api.js';
+import { ArticleDetector, DetectArticle, MinWords } from '../../../libs/reader/src/core-api.js';
 import { DomArticleSource } from './DomArticleSource.js';
 
 function load(html: string): Document {
@@ -145,5 +145,47 @@ describe('DomArticleSource', () => {
     const source = new DomArticleSource(doc);
     source.candidates();
     expect(source.extract('a')?.blocks.map((b) => b.text)).toEqual(['Usa npm para instalar todo.']);
+  });
+
+  it('usa el lang del artículo sobre el de <html>', () => {
+    const doc = load(
+      '<html lang="en"><body><article id="art" lang="es"><p>Uno dos tres cuatro cinco seis.</p></article></body></html>',
+    );
+    expect(extractBest(doc).article?.language).toBe('es');
+  });
+
+  it('usa el lang del ancestro más cercano sobre el de <html>', () => {
+    const doc = load(
+      '<html lang="en"><body><div lang="fr"><article><p>Un dos tres quatre cinq six.</p></article></div></body></html>',
+    );
+    expect(extractBest(doc).article?.language).toBe('fr');
+  });
+
+  it('usa <html> cuando el artículo y sus ancestros no declaran idioma', () => {
+    const doc = load(
+      '<html lang="en"><body><article><p>One two three four five six.</p></article></body></html>',
+    );
+    expect(extractBest(doc).article?.language).toBe('en');
+  });
+
+  it('aplica el lang del ancestro tanto con for como con target', () => {
+    const doc = load(
+      '<html lang="en"><body><section id="bloque" lang="pt"><p>Um dois três quatro cinco seis.</p></section></body></html>',
+    );
+    const source = new DomArticleSource(doc);
+    const byId = source.candidates('bloque').find((c) => c.id === 'bloque');
+    expect(byId && source.extract(byId.id)?.language).toBe('pt');
+    const byCss = source.selectByCss('#bloque');
+    expect(byCss && source.extract(byCss.id)?.language).toBe('pt');
+  });
+
+  it('mantiene AV_UNSUPPORTED_LANGUAGE sin lang en el artículo, sus ancestros ni <html>', () => {
+    const doc = load(
+      '<html><body><article><p>Uno dos tres cuatro cinco seis.</p></article></body></html>',
+    );
+    const source = new DomArticleSource(doc);
+    expect(() => new DetectArticle(source).execute({ minWords: MinWords.of(5) })).toThrow(
+      expect.objectContaining({ code: 'AV_UNSUPPORTED_LANGUAGE' }),
+    );
   });
 });

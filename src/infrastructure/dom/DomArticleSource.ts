@@ -16,7 +16,7 @@ export interface ContentBlock {
 
 export interface ExtractedArticle {
   readonly title?: string;
-  /** Idioma declarado en `<html lang>` (sin normalizar). */
+  /** Idioma del artículo, de su ancestro más cercano o de html (sin normalizar). */
   readonly language?: string;
   readonly blocks: readonly ContentBlock[];
   readonly wordCount: number;
@@ -136,7 +136,7 @@ export class DomArticleSource {
     }));
     const heading = blocks.find((b) => b.role === 'heading');
     const title = heading?.text ?? (this.#doc.title.trim() || undefined);
-    const language = this.#doc.documentElement.getAttribute('lang')?.trim() || undefined;
+    const language = this.#languageOf(el);
     return {
       ...(title !== undefined ? { title } : {}),
       ...(language !== undefined ? { language } : {}),
@@ -155,6 +155,15 @@ export class DomArticleSource {
     const tag = el.tagName.toLowerCase();
     if (this.#isExcluded(el, tag)) return undefined;
     return BLOCK_TAGS.test(tag) ? '' : tag;
+  }
+
+  /** RN-10: lang del propio candidato, del ancestro más cercano o de html. */
+  #languageOf(el: Element): string | undefined {
+    for (let cur: Element | null = el; cur; cur = cur.parentElement) {
+      const lang = cur.getAttribute('lang')?.trim();
+      if (lang) return lang;
+    }
+    return this.#doc.documentElement.getAttribute('lang')?.trim() || undefined;
   }
 
   #refFor(el: Element): number {

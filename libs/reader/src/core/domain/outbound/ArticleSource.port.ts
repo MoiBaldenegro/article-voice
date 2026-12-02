@@ -11,7 +11,7 @@ export interface ContentBlock {
 
 export interface ExtractedArticle {
   readonly title?: string;
-  /** Idioma declarado por la página (sin normalizar). */
+  /** Idioma del artículo, de su ancestro más cercano o de html (sin normalizar). */
   readonly language?: string;
   readonly blocks: readonly ContentBlock[];
   readonly wordCount: number;
