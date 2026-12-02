@@ -9,7 +9,7 @@
  * para copiarlo al informe. Cada repo se guarda en <out>/<repo con "/" -> "__">/.
  */
 import { createHash } from 'node:crypto';
-import { createReadStream, createWriteStream, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
+import { createReadStream, createWriteStream, existsSync, mkdirSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { Readable } from 'node:stream';
@@ -25,19 +25,45 @@ const sha256 = (path) =>
     createReadStream(path).on('data', (d) => h.update(d)).on('end', () => ok(h.digest('hex'))).on('error', fail);
   });
 
+async function download(url, dest, size) {
+  const partial = `${dest}.partial`;
+  const block = 16 * 1024 * 1024;
+  // Las transferencias grandes de HF pueden quedar estancadas sin peticiones por rango.
+  if (size > block) {
+    for (let start = 0; start < size; start += block) {
+      const end = Math.min(start + block, size) - 1;
+      const res = await fetch(url, {
+        headers: { Range: `bytes=${start}-${end}` },
+        signal: AbortSignal.timeout(60_000),
+      });
+      if (res.status !== 206 || res.headers.get('content-range') !== `bytes ${start}-${end}/${size}`) {
+        throw new Error(`${url}: rango ${start}-${end}, HTTP ${res.status}`);
+      }
+      await pipeline(Readable.fromWeb(res.body), createWriteStream(partial, { flags: start ? 'a' : 'w' }));
+    }
+  } else {
+    const res = await fetch(url, { signal: AbortSignal.timeout(60_000) });
+    if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+    await pipeline(Readable.fromWeb(res.body), createWriteStream(partial));
+  }
+  if (statSync(partial).size !== size) throw new Error(`${url}: tamaño de descarga distinto de ${size}`);
+  renameSync(partial, dest);
+}
+
 const manifest = [];
 for (const spec of args) {
   const [repo, commit] = spec.split('@');
   if (!repo || !/^[0-9a-f]{40}$/.test(commit ?? '')) throw new Error(`${spec}: falta commit de 40 hex`);
-  const tree = await (await fetch(`https://huggingface.co/api/models/${repo}/tree/${commit}?recursive=true`)).json();
+  const response = await fetch(`https://huggingface.co/api/models/${repo}/tree/${commit}?recursive=true`,
+    { signal: AbortSignal.timeout(30_000) });
+  if (!response.ok) throw new Error(`${repo}@${commit}: HTTP ${response.status}`);
+  const tree = await response.json();
   for (const f of tree.filter((e) => e.type === 'file')) {
     const dest = join(out, repo.replace('/', '__'), f.path);
     mkdirSync(dirname(dest), { recursive: true });
     const expected = f.lfs?.oid;
     if (!(existsSync(dest) && statSync(dest).size === f.size && (!expected || (await sha256(dest)) === expected))) {
-      const res = await fetch(`https://huggingface.co/${repo}/resolve/${commit}/${f.path}`);
-      if (!res.ok) throw new Error(`${f.path}: HTTP ${res.status}`);
-      await pipeline(Readable.fromWeb(res.body), createWriteStream(dest));
+      await download(`https://huggingface.co/${repo}/resolve/${commit}/${f.path}`, dest, f.size);
     }
     const actual = await sha256(dest);
     if (expected && actual !== expected) throw new Error(`SHA-256 distinto en ${repo}/${f.path}: ${actual} != ${expected}`);

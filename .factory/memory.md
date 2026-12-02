@@ -209,3 +209,5 @@ Agrega entradas cortas y fechadas; no borres las de otros salvo que ya no sean c
   proyecto correcto (article-voice), no en el cwd equivocado.
 
 - 2026-12-01 · #101. MossServerEngine siempre solicita speed: 1. La salida PCM aplica la velocidad elegida al audio en reproducción y en cola. La regresión de composición simula un servidor que respeta speed y verifica la duración efectiva a 1,5× y tras cambiar a 0,75×. pnpm verify pasó con 418 pruebas y la entrada ESM quedó en 14 999 B min+gzip.
+
+- 2026-12-01 · #102. `test:moss-real --performance` usa un AudioWorklet instrumentado en el arnés para medir desde el clic al primer PCM y contar vacíos también entre segmentos. Con el modelo caliente en Windows/i7-12700 se midió 2,772 s p95 (20 arranques) y cero cortes en 600 s de PCM (90 segmentos de una oración). El primer intento con segmentos de hasta 280 caracteres dio `AV_SERVER_ERROR`. El informe y los pasos de reproducción viven en `docs/06-calidad/rendimiento.md`.

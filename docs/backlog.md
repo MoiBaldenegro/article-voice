@@ -11,7 +11,6 @@ referencia de origen.
 | Prioridad | Trabajo | Criterio de salida |
 | --- | --- | --- |
 | p2 | Aplicar la velocidad de `moss-server` una sola vez (RF-20/RN-08, planificado en #70). A 1.5 se envía `speed: 1.5` y se configura la salida PCM a 1.5. | Un servidor falso que respeta `speed` demuestra que el efecto total coincide con lo elegido, incluso al cambiarlo durante la sesión. |
-| p2 | Medir el tiempo hasta el primer audio y los cortes con `moss-server` real (planificado en #70). Reusar el arnés de #49. | Comando reproducible e informe con p95 de 20 repeticiones y cortes de una narración de 10 minutos, incluidos los límites de segmento. Comparación con ≤ 2 s y cero cortes. |
 | p3 | Actualizar README y landing al 0.2.0 publicado (#60/#61). En #97, npm `latest`=0.2.0 y la URL exacta `article-voice@0.2.0/dist/index.js` en jsDelivr responde HTTP 200; README y landing siguen fijando 0.1.0 y anuncian la 0.2.0 como pendiente. | Snippet, insignia y hero fijan 0.2.0; desaparece la nota «pendiente de publicación en npm»; `pnpm test:landing` en verde. |
 
 ## Checklist de producción
@@ -32,9 +31,9 @@ referencia de origen.
   tsup se ejecuta sobre una copia bajo `temp/` mapeada con `subst` por el fallo de esbuild en
   Windows. Límite de 15 000 B min+gzip (RNF-PERF-01/12); #96 midió 14 999 B hasta `ready`.
 - El [README](../README.md) explica instalación, uso, compilación y pruebas. #49 comprobó síntesis
-  con pesos reales y avance de segmentos. La medición de latencia y cortes sigue en #70.
+  con pesos reales y avance de segmentos. #102 registró la [medición de latencia y cortes](06-calidad/rendimiento.md#primer-audio-y-continuidad-con-moss-server-real-102).
   Integrar el componente en cinco minutos sigue siendo una métrica de la visión.
-- `productionReady: false` por los fallos conocidos y la medición pendiente. El contexto recibido
+- `productionReady: false` por los fallos conocidos y la latencia de `moss-server`. El contexto recibido
   carece de issues p0.
 
 ## Entrega de la 0.2.0 (#60, #61, #63 y #71)

@@ -43,11 +43,21 @@ def main() -> None:
     args = parser.parse_args()
 
     sys.path.insert(0, args.runtime)
+    import onnxruntime as ort
     import sentencepiece as spm
     from ort_cpu_runtime import OrtCpuRuntime
 
-    tts_dir = Path(args.models) / "OpenMOSS-Team__MOSS-TTS-Nano-100M-ONNX"
-    runtime = OrtCpuRuntime(model_dir=tts_dir, thread_count=args.threads, sample_mode="fixed")
+    models = Path(args.models).resolve()
+    tts_dir = models / "OpenMOSS-Team__MOSS-TTS-Nano-100M-ONNX"
+
+    class SpikeRuntime(OrtCpuRuntime):
+        def resolve_manifest_relative_path(self, relative_path: str | Path) -> Path:
+            resolved = super().resolve_manifest_relative_path(relative_path)
+            if resolved.parent == models / "MOSS-Audio-Tokenizer-Nano-ONNX":
+                return models / "OpenMOSS-Team__MOSS-Audio-Tokenizer-Nano-ONNX" / resolved.name
+            return resolved
+
+    runtime = SpikeRuntime(model_dir=tts_dir, thread_count=args.threads, sample_mode="fixed")
     sp = spm.SentencePieceProcessor(model_file=str(tts_dir / "tokenizer.model"))
     rate = int(runtime.codec_meta["codec_config"]["sample_rate"])
     if rate != TARGET_RATE:
@@ -89,7 +99,14 @@ def main() -> None:
             self.wfile.write(pcm)
 
     server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
-    print(f"listo en http://127.0.0.1:{args.port}", flush=True)
+    print(json.dumps({
+        "python": sys.version.split()[0],
+        "onnxruntime": ort.__version__,
+        "numpy": np.__version__,
+        "sentencepiece": spm.__version__,
+        "threads": args.threads,
+        "voice": DEFAULT_VOICE,
+    }), flush=True)
     server.serve_forever()
 
 

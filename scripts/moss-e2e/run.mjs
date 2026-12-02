@@ -6,14 +6,20 @@
 // 2. Arranca moss_upstream.py (modelo cargado) y el servidor de referencia con BACKEND=upstream.
 // 3. Pide audio en español e inglés por /v1/audio/speech: valida formato, duración y RTF.
 // 4. Abre examples/html en Chromium (Playwright) contra ese servidor: reproduce, avanza y resalta.
+//    Con --performance mide 20 arranques y 10 min de narración en Chromium.
 // Escribe temp/moss-e2e-report.json y sale con código 1 si algo falla (con el error exacto).
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { dirname, extname, join } from 'node:path';
+import { cpus, release, totalmem } from 'node:os';
+import { dirname, join } from 'node:path';
+import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { createSpeechServer, loadConfig } from '../../examples/moss-server/server.mjs';
+import { checkPerformance, continuityText, instrumentModule, startText } from './performance.mjs';
+import { ensureWeights, revisions } from './weights.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '../..');
@@ -23,52 +29,27 @@ const UP_PORT = 9100;
 const SRV_PORT = 8100;
 const PAGE_PORT = 4180;
 const RATE = 48000;
-const report = { startedAt: new Date().toISOString(), requests: [], browser: null, failures: [] };
-const children = [];
+const measure = process.argv.includes('--performance');
+const report = {
+  startedAt: new Date().toISOString(),
+  environment: {
+    platform: process.platform,
+    release: release(),
+    cpu: cpus()[0].model,
+    logicalCores: cpus().length,
+    memoryBytes: totalmem(),
+    node: process.version,
+    revisions,
+  },
+  requests: [],
+  browser: null,
+  failures: [],
+};
+let upstream;
 const fail = (msg) => {
   report.failures.push(msg);
   console.error(`FALLO: ${msg}`);
 };
-
-function ensureWeights() {
-  const repos = [
-    'OpenMOSS-Team/MOSS-TTS-Nano-100M-ONNX@f52645cb467506d8e18e746ddd59482685b74e58',
-    'OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano-ONNX@ceff0d07' /* se completa abajo */,
-  ];
-  const have = existsSync(
-    join(models, 'OpenMOSS-Team__MOSS-TTS-Nano-100M-ONNX/moss_tts_prefill.onnx'),
-  );
-  const haveCodec = existsSync(
-    join(
-      models,
-      'OpenMOSS-Team__MOSS-Audio-Tokenizer-Nano-ONNX/moss_audio_tokenizer_decode_full.onnx',
-    ),
-  );
-  if (have && haveCodec && existsSync(join(models, 'ref-runtime/ort_cpu_runtime.py'))) return;
-  // Los commits exactos (40 hex) salen del manifiesto del spike si existe; si no, hay que darlos.
-  const manifestPath = join(models, 'manifest.json');
-  const specs = existsSync(manifestPath)
-    ? [
-        ...new Set(
-          JSON.parse(readFileSync(manifestPath, 'utf8')).map((e) => `${e.repo}@${e.commit}`),
-        ),
-      ]
-    : repos;
-  console.log('Descargando pesos públicos de Hugging Face…');
-  const r = spawnSync(
-    process.execPath,
-    [join(spike, 'scripts/download-models.mjs'), ...specs, '--out', models],
-    {
-      stdio: 'inherit',
-    },
-  );
-  if (r.status !== 0) throw new Error('No se pudieron descargar los pesos (ver salida anterior)');
-  if (!existsSync(join(models, 'ref-runtime/ort_cpu_runtime.py'))) {
-    throw new Error(
-      'Falta models/ref-runtime/ort_cpu_runtime.py (runtime oficial Apache-2.0 del repo MOSS-TTS-Nano); ver spikes/t000-moss-browser/README.md',
-    );
-  }
-}
 
 function pythonBin() {
   const venv = join(
@@ -78,32 +59,40 @@ function pythonBin() {
   return existsSync(venv) ? venv : 'python';
 }
 
-function startUpstream() {
-  return new Promise((resolve, reject) => {
-    const child = spawn(
-      pythonBin(),
-      [
-        '-I',
-        '-X',
-        'utf8',
-        join(here, 'moss_upstream.py'),
-        '--models',
-        models,
-        '--runtime',
-        join(models, 'ref-runtime'),
-        '--port',
-        String(UP_PORT),
-      ],
-      { stdio: ['ignore', 'pipe', 'pipe'] },
-    );
-    children.push(child);
-    let err = '';
-    child.stderr.on('data', (d) => (err += d));
-    child.stdout.on('data', (d) => String(d).includes('listo') && resolve());
-    child.on('close', (code) =>
-      reject(new Error(`moss_upstream.py salió con ${code}: ${err.slice(-1500)}`)),
-    );
+async function startUpstream(runtime) {
+  const child = spawn(
+    pythonBin(),
+    [
+      '-I',
+      '-X',
+      'utf8',
+      join(here, 'moss_upstream.py'),
+      '--models',
+      models,
+      '--runtime',
+      runtime,
+      '--port',
+      String(UP_PORT),
+    ],
+    { stdio: ['ignore', 'pipe', 'pipe'] },
+  );
+  upstream = child;
+  const lines = createInterface({ input: child.stdout });
+  let err = '';
+  child.stderr.on('data', (data) => {
+    err = (err + data).slice(-3000);
   });
+  try {
+    const [line] = await Promise.race([
+      once(lines, 'line', { signal: AbortSignal.timeout(90_000) }),
+      once(child, 'close').then(([code]) => {
+        throw new Error(`moss_upstream.py salió con ${code}: ${err}`);
+      }),
+    ]);
+    report.environment.runtime = JSON.parse(line);
+  } finally {
+    lines.close();
+  }
 }
 
 const PHRASES = [
@@ -122,6 +111,7 @@ async function checkSpeech(base) {
     const t0 = performance.now();
     const res = await fetch(`${base}/v1/audio/speech`, {
       method: 'POST',
+      signal: AbortSignal.timeout(30_000),
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         model: 'moss-tts-nano',
@@ -161,27 +151,55 @@ async function checkSpeech(base) {
 
 function servePage() {
   const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript' };
+  const baseUrl = `http://127.0.0.1:${SRV_PORT}`;
   const html = readFileSync(join(root, 'examples/html/index.html'), 'utf8')
-    .replace('https://tts.example.com', `http://127.0.0.1:${SRV_PORT}`)
+    .replace('https://tts.example.com', baseUrl)
     .replace('<article-voice ', '<article-voice engine="moss-server" ')
     .replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/article-voice@[^"]+/, '/dist/index.js');
-  return new Promise((resolve) => {
-    const s = createServer((req, res) => {
+  const sentences = continuityText.map((sentence) => `<p>${sentence}</p>`).join('');
+  const performancePage = (article) =>
+    `<!doctype html><html lang="es"><meta charset="utf-8">
+    <article-voice engine="moss-server" fallback="none" server-url="${baseUrl}" rate="1" min-words="1"></article-voice>
+    <article>${article}</article><script type="module" src="/dist/index.js"></script>`;
+  const processor = measure
+    ? instrumentModule(readFileSync(join(root, 'dist/playbackProcessor.js'), 'utf8'))
+    : undefined;
+  return listen(
+    createServer((req, res) => {
       const p = new URL(req.url, 'http://x').pathname;
       if (p === '/') return res.writeHead(200, { 'content-type': types['.html'] }).end(html);
+      if (measure && (p === '/start' || p === '/continuity')) {
+        const article = p === '/start' ? `<p>${startText}</p>` : sentences.repeat(30);
+        return res.writeHead(200, { 'content-type': types['.html'] }).end(performancePage(article));
+      }
+      if (processor && p === '/dist/playbackProcessor.js') {
+        return res.writeHead(200, { 'content-type': types['.js'] }).end(processor);
+      }
       if (/^\/dist\/[\w-]+\.js$/.test(p) && existsSync(join(root, p))) {
         return res
           .writeHead(200, { 'content-type': types['.js'] })
           .end(readFileSync(join(root, p)));
       }
       res.writeHead(404).end();
-    }).listen(PAGE_PORT, '127.0.0.1', () => resolve(s));
-  });
+    }),
+    PAGE_PORT,
+  );
 }
 
-async function checkBrowser() {
+async function listen(server, port) {
+  server.listen(port, '127.0.0.1');
+  await once(server, 'listening');
+  return server;
+}
+
+async function checkBrowser(base) {
   const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+  report.environment.chromium = browser.version();
   try {
+    if (measure) {
+      await checkPerformance(browser, base, report);
+      return;
+    }
     const page = await browser.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
@@ -200,7 +218,7 @@ async function checkBrowser() {
         w.__maxHighlight = Math.max(w.__maxHighlight, h ? h.size : 0);
       }, 100);
     });
-    await page.goto(`http://127.0.0.1:${PAGE_PORT}/`);
+    await page.goto(base);
     await page.waitForFunction(() => customElements.get('article-voice') !== undefined);
     const root = page.locator('article-voice [part="root"]');
     await root.waitFor({ state: 'attached' });
@@ -254,9 +272,9 @@ async function checkBrowser() {
 try {
   if (!existsSync(join(root, 'dist/index.js')))
     throw new Error('Falta dist/index.js: ejecuta `pnpm build`');
-  ensureWeights();
+  const runtime = await ensureWeights(spike, models);
   console.log('Cargando MOSS-TTS-Nano (CPU)…');
-  await startUpstream();
+  await startUpstream(runtime);
   const srv = createSpeechServer({
     ...loadConfig({
       PORT: String(SRV_PORT),
@@ -265,21 +283,30 @@ try {
       ALLOWED_ORIGINS: `http://127.0.0.1:${PAGE_PORT}`,
     }),
   });
-  await new Promise((r) => srv.listen(SRV_PORT, '127.0.0.1', r));
-  const page = await servePage();
+  await listen(srv, SRV_PORT);
   try {
-    await checkSpeech(`http://127.0.0.1:${SRV_PORT}`);
-    await checkBrowser();
+    const page = await servePage();
+    try {
+      await checkSpeech(`http://127.0.0.1:${SRV_PORT}`);
+      await checkBrowser(`http://127.0.0.1:${PAGE_PORT}`);
+    } finally {
+      page.close();
+      page.closeAllConnections();
+    }
   } finally {
     srv.close();
-    page.close();
+    srv.closeAllConnections();
   }
 } catch (e) {
   fail(e instanceof Error ? e.message : String(e));
 } finally {
-  for (const c of children) c.kill();
+  if (upstream?.pid && upstream.exitCode === null && upstream.signalCode === null) {
+    upstream.kill();
+    await once(upstream, 'exit');
+  }
+  report.finishedAt = new Date().toISOString();
   mkdirSync(join(root, 'temp'), { recursive: true });
   writeFileSync(join(root, 'temp/moss-e2e-report.json'), JSON.stringify(report, null, 2));
   console.log(JSON.stringify(report, null, 2));
-  process.exit(report.failures.length ? 1 : 0);
+  process.exitCode = report.failures.length ? 1 : 0;
 }

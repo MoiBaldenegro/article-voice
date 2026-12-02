@@ -130,7 +130,7 @@ Si tu sitio tiene CSP, añade el origen del servidor a `connect-src`
 
 `pnpm test:moss-real` ejecuta la prueba de punta a punta (`scripts/moss-e2e/`): usa los pesos
 públicos del spike T-000 (`spikes/t000-moss-browser/models`, ignorados por git; si faltan, los
-descarga con `download-models.mjs` y el commit fijado en su `manifest.json`), arranca
+descarga con `download-models.mjs` y las revisiones fijadas en `scripts/moss-e2e/weights.mjs`), arranca
 `moss_upstream.py` (MOSS-TTS-Nano 100M ONNX en CPU, 4 hilos, modelo cargado una vez, voz `Nathan`,
 salida PCM mono 48 kHz) detrás del servidor de referencia (`BACKEND=upstream`), pide un párrafo en
 español y otro en inglés y abre `examples/html` en Chromium con Playwright.
@@ -149,5 +149,6 @@ En el navegador, `<article-voice engine="moss-server">` pasó a `playing`, avanz
 resaltó con la CSS Custom Highlight API y no emitió `article-voice:fallback` ni `error`.
 
 Notas: la voz `default` se asigna a `Nathan`; la síntesis es secuencial (un candado, un solo modelo),
-así que varias peticiones simultáneas se encolan. Un RTF < 1 en CPU significa que el audio se genera
-más rápido de lo que dura, por lo que la narración no se corta con el `lookahead` actual.
+así que varias peticiones simultáneas se encolan. Un RTF < 1 en CPU indica que la síntesis del
+fragmento acaba en menos tiempo del que dura su audio. La latencia de arranque y la continuidad
+entre segmentos se miden con [`pnpm test:moss-real --performance`](../06-calidad/rendimiento.md#primer-audio-y-continuidad-con-moss-server-real-102).

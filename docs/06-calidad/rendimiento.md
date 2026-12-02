@@ -119,6 +119,64 @@ de paquete y E2E cubren el montaje, la reproducción y el resaltado.
 | RNF-PERF-14 | Memoria pico | ⚑ | DevTools |
 | RNF-PERF-15 | Preparación del motor con caché (crear sesiones) | ≤ 3 s Ref-D ⚑ | Medido en el worker |
 
+### Primer audio y continuidad con `moss-server` real (#102)
+
+Ejecuta estos comandos desde la raíz del repositorio con Node ≥ 22, pnpm y Python 3.11.
+
+```sh
+pnpm install --frozen-lockfile
+export PLAYWRIGHT_BROWSERS_PATH=0
+pnpm exec playwright install chromium
+python3.11 -m venv spikes/t000-moss-browser/.venv
+spikes/t000-moss-browser/.venv/bin/python -m pip install onnxruntime==1.32.0 sentencepiece==0.2.3 numpy==2.4.6
+pnpm test:moss-real --performance
+```
+
+En PowerShell, usa `$env:PLAYWRIGHT_BROWSERS_PATH = '0'`, invoca Python 3.11 para crear el
+venv y usa `spikes/t000-moss-browser/.venv/Scripts/python.exe` para instalar sus dependencias.
+El arnés de `scripts/moss-e2e/` descarga los pesos públicos de
+MOSS-TTS-Nano y del códec en las revisiones de T-000, y el runtime oficial fijado en
+`weights.mjs`. Arranca el modelo en CPU, lo calienta y lo sirve a través del servidor de
+referencia con `BACKEND=upstream`. El resultado se guarda en `temp/moss-e2e-report.json` con
+las 20 muestras, los cortes individuales y la comparación con ambos umbrales. Reserva
+al menos diez minutos para la narración. El código de salida indica si la medición pudo
+completarse.
+
+- **Primer audio.** 20 clics en páginas nuevas, con el lector listo y el modelo caliente.
+  Cada página sintetiza la misma frase en español («El texto se divide en frases cortas para
+  que la voz arranque pronto.»). Se mide desde el clic hasta la primera muestra PCM renderizada
+  por el AudioWorklet, trasladada al reloj del navegador con `AudioContext.getOutputTimestamp()`.
+  El p95 es la muestra 19 de las 20 ordenadas.
+- **Continuidad.** Una página reproduce a 1× un artículo en español que repite las diez
+  oraciones de `scripts/moss-e2e/performance.mjs`, una por párrafo (66–144 caracteres por
+  segmento). Se observan los primeros 600 s de PCM consumido.
+  Se cuenta cada intervalo en que el AudioWorklet queda sin PCM después de iniciar y antes de
+  volver a consumirlo. Incluye tanto los vacíos dentro de los segmentos como los que siguen
+  al último fragmento de un segmento. Las pausas codificadas en el PCM forman parte de la
+  narración. El contador nativo de underruns se registra por separado y solo cubre cortes
+  dentro de un segmento.
+
+El primer intento conservó párrafos con varias oraciones, con segmentos de hasta 280
+caracteres, y terminó con `AV_SERVER_ERROR` antes de producir un resultado de continuidad.
+La medición completa corresponde a los segmentos de una sola oración.
+
+Medición del **1 de diciembre de 2026** (hora de Ciudad de México), sobre `72016f0`.
+Windows 10 (19045), Intel Core i7-12700 (20 hilos lógicos), 31,7 GiB de RAM,
+Chromium 159.0.8154.6 sin interfaz, Node 26.13.0, pnpm 10.8.0 y Python 3.11.5.
+ONNX Runtime 1.32.0 usó cuatro hilos de CPU. Se usó la voz Nathan, PCM mono de
+16 bits a 48 kHz y HTTP por loopback. La salida se midió con el reloj de audio del
+navegador. Las cifras corresponden a este equipo de escritorio y a esta entrada.
+
+| Métrica | Resultado | Umbral | Evaluación |
+| --- | ---: | ---: | --- |
+| Primer audio, p95 de 20 reproducciones | **2,772 s** | ≤ 2,000 s | **Incumple por 0,772 s** |
+| Cortes en 10 min de PCM, incluidos los límites de segmento | **0** | 0 | **Cumple** |
+
+Las 20 muestras de primer audio estuvieron entre 2,227 y 2,793 s. Durante los 600 s
+de reproducción se completaron 90 segmentos. Hubo 0 cortes dentro de los segmentos,
+0 en las transiciones y 0 underruns del procesador. El informe JSON de la corrida
+conserva las muestras con su precisión original.
+
 ## Pruebas de carga
 
 No hay tráfico propio: la "carga" es un artículo largo. Casos:
