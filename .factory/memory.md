@@ -188,3 +188,13 @@ Agrega entradas cortas y fechadas; no borres las de otros salvo que ya no sean c
   preparar para no crear una `Narration` con la velocidad anterior. Pruebas: utterance.rate
   [1, 1.5] en `WebSpeechEngine.spec.ts`; selector y propiedad `rate` actualizan el motor.
   `pnpm verify` verde con 29 suites y 417 pruebas.
+
+- 2026-12-01 · #104. CI rojo por `pnpm size:esm`: #99 llevó el ESM de entrada a 15 024 B > 15 000
+  de RNF-PERF-01/12. Se recuperó margen sin subir el límite: `DomArticleSource.extract` usa
+  `el.closest('[lang]')` (elimina el método `#languageOf`), `roleOf` se integró como expresión en
+  `#walk`, y en `TextNormalizer.times` se retiró el envoltorio `englishCardinal0` y se calcula
+  `cardinal(min,'en')` una vez. Resultado 14 999 B min+gzip; Node 22.22.2 y 26.13.0 producen el
+  mismo gzip. Además #100 dejó `etc/article-voice.api.md` sin `SpeechEngine.setRate?`; `pnpm
+  api:extract` lo regeneró y `api:check` vuelve a verde. Verdes: verify, api:check, size:esm,
+  test:package, test:a11y, test:e2e. Nuance: `closest('[lang]')` no salta ancestros con lang vacío
+  (el bucle previo sí); ninguna prueba lo cubre.

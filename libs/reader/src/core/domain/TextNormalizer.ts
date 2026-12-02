@@ -158,9 +158,10 @@ function times(text: string, lang: NumberLang): string {
         return `${art} ${hourWord} y ${spanishCardinal(min)}`;
       }
       const suffix = ap ? ` ${ap.toLowerCase()} m` : '';
-      const hw = englishCardinal0(hour);
+      const hw = cardinal(hour, 'en');
       if (min === 0) return ap ? `${hw}${suffix}` : hour === 0 ? 'zero hundred' : `${hw} o'clock`;
-      const mw = min < 10 ? `oh ${englishCardinal0(min)}` : englishCardinal0(min);
+      const words = cardinal(min, 'en');
+      const mw = min < 10 ? `oh ${words}` : words;
       return `${hw} ${mw}${suffix}`;
     },
   );
@@ -285,8 +286,4 @@ function stripSymbols(text: string, lang: LanguageCode): string {
     .replace(/\p{Extended_Pictographic}|\p{Emoji_Modifier}|\u{FE0F}|\u{200D}|\u{20E3}/gu, ' ')
     .replace(/&/g, and)
     .replace(/[*#_~^|\\<>{}[\]=•·●▪■□◆◇★☆→←↑↓©®™]/g, ' ');
-}
-
-function englishCardinal0(n: number): string {
-  return cardinal(n, 'en');
 }

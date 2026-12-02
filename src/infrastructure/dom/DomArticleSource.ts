@@ -55,13 +55,6 @@ function wordCount(blocks: RawBlock[]): number {
   return blocks.reduce((total, block) => total + block.words, 0);
 }
 
-function roleOf(tag: string, inherited: BlockRole): BlockRole {
-  if (/^h[1-6]$/.test(tag)) return 'heading';
-  if (tag === 'li') return 'list-item';
-  if (tag === 'blockquote') return 'quote';
-  return inherited;
-}
-
 export class DomArticleSource {
   readonly #refs: WeakRef<Element>[] = [];
   readonly #refOf = new WeakMap<Element, number>();
@@ -136,7 +129,7 @@ export class DomArticleSource {
     }));
     const heading = blocks.find((b) => b.role === 'heading');
     const title = heading?.text ?? (this.#doc.title.trim() || undefined);
-    const language = this.#languageOf(el);
+    const language = el.closest('[lang]')?.getAttribute('lang')?.trim() || undefined;
     return {
       ...(title !== undefined ? { title } : {}),
       ...(language !== undefined ? { language } : {}),
@@ -155,15 +148,6 @@ export class DomArticleSource {
     const tag = el.tagName.toLowerCase();
     if (this.#isExcluded(el, tag)) return undefined;
     return BLOCK_TAGS.test(tag) ? '' : tag;
-  }
-
-  /** RN-10: lang del propio candidato, del ancestro más cercano o de html. */
-  #languageOf(el: Element): string | undefined {
-    for (let cur: Element | null = el; cur; cur = cur.parentElement) {
-      const lang = cur.getAttribute('lang')?.trim();
-      if (lang) return lang;
-    }
-    return this.#doc.documentElement.getAttribute('lang')?.trim() || undefined;
   }
 
   #refFor(el: Element): number {
@@ -226,7 +210,14 @@ export class DomArticleSource {
   }
 
   #walk(el: Element, inherited: BlockRole, out: RawBlock[]): void {
-    const role = roleOf(el.tagName.toLowerCase(), inherited);
+    const tag = el.tagName.toLowerCase();
+    const role = /^h[1-6]$/.test(tag)
+      ? 'heading'
+      : tag === 'li'
+        ? 'list-item'
+        : tag === 'blockquote'
+          ? 'quote'
+          : inherited;
     let text = '';
     let linkWords = 0;
     let group = 0;

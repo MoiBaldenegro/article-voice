@@ -652,6 +652,7 @@ export interface SpeechEngine {
     pause?(): void;
     prepare(signal?: AbortSignal): Promise<void>;
     resume?(): void;
+    setRate?(rate: number): void;
     synthesize(text: string, voice: VoiceId, signal?: AbortSignal): AsyncIterable<AudioChunk>;
     voices(): readonly VoiceId[];
 }
