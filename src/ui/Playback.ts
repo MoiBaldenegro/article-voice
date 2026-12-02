@@ -174,9 +174,9 @@ export class Playback {
   }
 
   setRate(rate: PlaybackRate): void {
-    if (!this.narration) return;
-    this.narration.setRate(rate);
+    this.narration?.setRate(rate);
     this.audio?.setRate(rate.value);
+    this.engine?.setRate?.(rate.value);
   }
 
   #syncVoices(available: readonly VoiceId[]): void {
@@ -332,6 +332,7 @@ export class Playback {
     if (signal.aborted) return;
     const available = engine.voices();
     this.#syncVoices(available);
+    const currentRate = this.ui.rate();
     const narration = retry
       ? previous
       : new Narration({
@@ -341,11 +342,11 @@ export class Playback {
             Language.of(article.language.value).value,
           ),
           voice: this.#chooseNarrationVoice(available),
-          rate,
+          rate: currentRate,
           engine: EngineKind.of(active.kind),
           isFallback: active.fallback,
         });
-    narration.setRate(rate);
+    narration.setRate(currentRate);
     this.narration = narration;
     this.#narratedArticle = article;
     this.#lastCursor = -1;
@@ -370,7 +371,11 @@ export class Playback {
     let localVoice: VoiceId | undefined;
     let paused = false;
     const switchToLocal = async (signal?: AbortSignal): Promise<boolean> => {
-      const local = createEngine({ ...request, kind: 'web-speech' });
+      const local = createEngine({
+        ...request,
+        kind: 'web-speech',
+        rate: this.narration?.rate.value ?? request.rate,
+      });
       try {
         await local.prepare(signal);
         if (signal?.aborted || this.element.activeEngine !== active) return false;
@@ -398,6 +403,7 @@ export class Playback {
       },
       prepare: (signal) => engine.prepare(signal),
       voices: () => engine.voices(),
+      setRate: (rate) => engine.setRate?.(rate),
       pause: () => {
         paused = true;
         engine.pause?.();

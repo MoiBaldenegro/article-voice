@@ -1,12 +1,16 @@
 # Handoff
 
-- 2026-12-01 · #99 (constructor). `DomArticleSource.extract()` resuelve el idioma con
-  `#languageOf(el)`: recorre el propio candidato y sus ancestros hasta el primero con `lang`
-  no vacío y, si no hay, cae a `<html lang>`. Así RN-10 se cumple en autodetección y con
-  `for`/`target` (el elemento resuelto es el mismo). La opción `language` del componente
-  conserva prioridad en `DetectArticle` (sin cambios).
-- Pruebas nuevas en `DomArticleSource.spec.ts`: html=en + article es; ancestro fr; html en como
-  respaldo; for y target con ancestro pt; sin ningún lang → AV_UNSUPPORTED_LANGUAGE.
-  `pnpm verify` en verde: 29 suites, 416 pruebas. `git status` solo toca los 3 archivos.
-- Siguiente paso: implementar el p2 de la velocidad de web-speech durante la sesión (#100) y
-  luego la velocidad de moss-server aplicada una sola vez (#101).
+- 2026-12-01 · #100 (constructor). La velocidad de `web-speech` se actualiza durante la sesión:
+  `WebSpeechEngine.rate` dejó de ser `readonly` y el adaptador expone `setRate(rate)`. El puerto
+  `SpeechEngine` declara `setRate?(rate)` opcional. `Playback.setRate` propaga a `Narration`,
+  `AudioOutput` y al motor; el respaldo `web-speech` delega en el motor activo y se crea con la
+  velocidad vigente (`this.narration?.rate.value ?? request.rate`). `Playback.start` recalcula
+  `currentRate` tras preparar para que la `Narration` no quede con un valor viejo.
+- Pruebas: `WebSpeechEngine.spec.ts` comprueba `utterance.rate` = [1, 1.5] tras `setRate(1.5)`
+  sin reiniciar. `ArticleVoiceElement.preferences.spec.ts` (selector) y
+  `ArticleVoiceElement.playback.spec.ts` (propiedad `rate`) verifican que el motor recibe 1.5;
+  la persistencia y la aplicación a nuevas sesiones ya estaban cubiertas y siguen verdes.
+- Docs: `docs/architecture.md` y `docs/backlog.md` describen el nuevo comportamiento y dejan como
+  único pendiente de velocidad la de `moss-server` (#101). `pnpm verify` en verde: 29 suites,
+  417 pruebas.
+- Siguiente paso: implementar #101 (aplicar la velocidad de `moss-server` una sola vez).

@@ -180,3 +180,11 @@ Agrega entradas cortas y fechadas; no borres las de otros salvo que ya no sean c
 
 - 2026-12-01 · #97. Planificación tras #98. Jest 29 suites/411 pruebas en verde sobre c32655d. npm latest=0.2.0 y URL exacta article-voice@0.2.0/dist/index.js en jsDelivr HTTP 200 (verificado con fetch de Node). DomArticleSource.extract() solo lee <html lang>, así que el idioma por ancestro sigue pendiente. WebSpeechEngine fija rate al construir y MossServerEngine duplica la velocidad con la salida PCM. Backlog con 5 pendientes; productionReady=false.
 - 2026-12-01 · #99. `DomArticleSource.extract()` toma el `lang` del candidato o del ancestro más cercano (incluido `<html>` como último recurso) con `#languageOf`. `for`/`target` reutilizan el mismo elemento, así que heredan la corrección. Sin ningún `lang` el resultado sigue siendo `undefined` → `AV_UNSUPPORTED_LANGUAGE`. `pnpm verify` verde con 416 pruebas.
+- 2026-12-01 · #100. `WebSpeechEngine.rate` es mutable y expone `setRate(rate)`; el puerto
+  `SpeechEngine` lo declara opcional, así que `MossServerEngine` no cambia y queda para #101.
+  `Playback.setRate` actualiza `Narration`, `AudioOutput` y el motor. El respaldo `web-speech`
+  delega `setRate` al motor activo y al cambiar de servidor a local usa la velocidad vigente
+  (`this.narration?.rate.value ?? request.rate`). `Playback.start` relee `currentRate` tras
+  preparar para no crear una `Narration` con la velocidad anterior. Pruebas: utterance.rate
+  [1, 1.5] en `WebSpeechEngine.spec.ts`; selector y propiedad `rate` actualizan el motor.
+  `pnpm verify` verde con 29 suites y 417 pruebas.

@@ -46,9 +46,10 @@ Estado de `main` tras el #98 (`c32655d`), revisado en #97 (2026-12-01). El dise�
   Web Speech habla con voces locales de `speechSynthesis` y entrega un fragmento de silencio al
   terminar la locución para avanzar el cursor. La sesión pausa y reanuda la locución nativa.
   Si otro lector toma la cola de síntesis del navegador, se cancela la locución anterior y se
-  vuelve a hablar ese segmento cuando recupera el turno. Web Speech conserva la velocidad inicial.
-  MOSS la envía en el POST y la aplica también en la salida PCM. La precedencia del idioma del
-  artículo y la velocidad de ambos motores siguen registradas en el [backlog](backlog.md).
+  vuelve a hablar ese segmento cuando recupera el turno. Web Speech aplica la velocidad vigente a
+  cada locución, así que un cambio durante la sesión afecta a la siguiente sin reiniciarla.
+  MOSS la envía en el POST y la aplica también en la salida PCM. Aplicar la velocidad de MOSS una
+  sola vez sigue registrado en el [backlog](backlog.md).
   El runtime experimental de MOSS en navegador vive en `spikes/`. Cuando se solicita en el
   elemento distribuido, este informa el uso de Web Speech si puede activar el respaldo, o emite
   `AV_ENGINE_UNAVAILABLE` con `fallback="none"`.

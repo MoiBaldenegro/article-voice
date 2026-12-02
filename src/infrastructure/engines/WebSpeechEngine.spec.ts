@@ -79,6 +79,18 @@ describe('WebSpeechEngine', () => {
     expect(s.spoken[0]?.voice?.name).toBe('Sabina');
   });
 
+  it('setRate aplica la nueva velocidad a la siguiente locución sin reiniciar', async () => {
+    const s = new FakeSynthesis();
+    const e = make(s, { rate: 1 });
+    await e.prepare();
+    const voice = e.voices()[0] as VoiceId;
+    for await (const _ of e.synthesize('Uno.', voice)) void _;
+    e.setRate(1.5);
+    for await (const _ of e.synthesize('Dos.', voice)) void _;
+    expect(s.spoken.map((u) => u.rate)).toEqual([1, 1.5]);
+    expect(s.spoken[1]?.text).toBe('Dos.');
+  });
+
   it('los ids de voz son válidos y únicos aunque se repitan nombres', async () => {
     const e = make(new FakeSynthesis([VOICES[0] as SystemVoice, VOICES[0] as SystemVoice]));
     await e.prepare();

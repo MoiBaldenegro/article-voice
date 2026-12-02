@@ -34,8 +34,12 @@ class FakeAudio {
 function fakeEngine(voices = ['default', 'otra']) {
   return {
     kind: { value: 'moss-server' },
+    rate: 1,
     prepare: async () => undefined,
     voices: () => voices.map((v) => ({ value: v })),
+    setRate(r: number) {
+      this.rate = r;
+    },
     async *synthesize() {
       yield { samples: new Float32Array(4), sampleRate: 24000 };
     },
@@ -88,16 +92,19 @@ function full(attrs: Record<string, string> = {}, withSource = true) {
   if (withSource) el.articleSource = source as never;
   const audio = new FakeAudio();
   const requests: unknown[] = [];
+  const engines: Array<{ rate: number }> = [];
   el.createEngine = ((r: unknown) => {
     requests.push(r);
-    return fakeEngine();
+    const engine = fakeEngine();
+    engines.push(engine);
+    return engine;
   }) as never;
   el.createAudioOutput = (() => audio) as never;
   const events: CustomEvent[] = [];
   for (const t of ['ready', 'statechange', 'segment', 'ended', 'error']) {
     el.addEventListener(`article-voice:${t}`, (e) => events.push(e as CustomEvent));
   }
-  return { el, audio, requests, events };
+  return { el, audio, requests, events, engines };
 }
 const of = (events: CustomEvent[], type: string): CustomEvent[] =>
   events.filter((e) => e.type === `article-voice:${type}`);
@@ -285,13 +292,14 @@ describe('<article-voice> reproducción', () => {
   });
 
   it('cambiar rate mientras suena actualiza la salida; refresh() vuelve a detectar', async () => {
-    const { el, audio, events } = full();
+    const { el, audio, events, engines } = full();
     document.body.append(el);
     await el.ready;
     await el.play();
     await flush();
     el.rate = 1.5;
     expect(audio.rate).toBe(1.5);
+    expect(engines[0]?.rate).toBe(1.5);
     await el.refresh();
     expect(of(events, 'ready')).toHaveLength(2);
     el.remove();

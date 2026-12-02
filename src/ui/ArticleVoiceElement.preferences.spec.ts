@@ -24,10 +24,13 @@ class FakeAudio {
   close(): void {}
 }
 
-const engine = () => ({
+const engine = (state: { rate?: number } = {}) => ({
   kind: { value: 'moss-server' },
   prepare: async () => undefined,
   voices: () => [{ value: 'default' }, { value: 'otra' }],
+  setRate(r: number) {
+    state.rate = r;
+  },
   async *synthesize() {
     yield { samples: new Float32Array(4), sampleRate: 24000 };
   },
@@ -75,12 +78,13 @@ function make(attrs: Record<string, string> = {}) {
   el.articleSource = source as never;
   const audio = new FakeAudio();
   const requests: Array<{ rate: number }> = [];
+  const state: { rate?: number } = {};
   el.createEngine = ((r: { rate: number }) => {
     requests.push(r);
-    return engine();
+    return engine(state);
   }) as never;
   el.createAudioOutput = (() => audio) as never;
-  return { el, audio, requests };
+  return { el, audio, requests, state };
 }
 const sel = (el: HTMLElement, part: string): HTMLSelectElement =>
   el.shadowRoot?.querySelector(`select[part="${part}"]`) as HTMLSelectElement;
@@ -93,12 +97,13 @@ beforeEach(() => localStorage.clear());
 
 describe('preferencias de velocidad y voz', () => {
   it('cambiar la velocidad aplica en reproducción y se guarda', async () => {
-    const { el, audio } = make();
+    const { el, audio, state } = make();
     document.body.append(el);
     await el.ready;
     await el.play();
     choose(sel(el, 'speed'), '1.5');
     expect(audio.rate).toBe(1.5);
+    expect(state.rate).toBe(1.5);
     expect(JSON.parse(localStorage.getItem(PREFERENCES_KEY) ?? '{}')).toEqual({ rate: 1.5 });
     el.remove();
   });

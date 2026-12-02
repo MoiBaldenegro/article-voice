@@ -90,7 +90,7 @@ export class WebSpeechEngine implements SpeechEngine {
   private readonly synthesis: SpeechSynthesisLike | undefined;
   private readonly createUtterance: (text: string) => UtteranceLike;
   private readonly language: string | undefined;
-  private readonly rate: number;
+  private rate: number;
   private readonly voicesTimeoutMs: number;
   private readonly byId = new Map<string, SystemVoice>();
   private ready = false;
@@ -153,6 +153,10 @@ export class WebSpeechEngine implements SpeechEngine {
   voices(): readonly VoiceId[] {
     this.assertReady();
     return [...this.byId.keys()].map((id) => VoiceId.of(id));
+  }
+
+  setRate(rate: number): void {
+    this.rate = rate;
   }
 
   async *synthesize(text: string, voice: VoiceId, signal?: AbortSignal): AsyncIterable<AudioChunk> {
