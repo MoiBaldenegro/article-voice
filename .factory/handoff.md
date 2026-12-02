@@ -1,18 +1,20 @@
 # Handoff
 
-- 2026-12-01 · #104 (constructor). CI estaba en rojo en main (018883d) por dos causas:
-  1. `pnpm size:esm` fallaba: el ESM de entrada (`dist/index.js`) medía 15 024 B min+gzip >
-     15 000 (RNF-PERF-01/12). El incremento lo introdujo #99 (idioma por ancestro). Se redujo
-     código sin cambiar comportamiento ni tocar el límite: `DomArticleSource.extract` resuelve
-     el idioma con `el.closest('[lang]')` (se elimina `#languageOf`), `roleOf` se integra en
-     `#walk`, y en `TextNormalizer.times` se quita el envoltorio `englishCardinal0` y se calcula
-     `cardinal(min, 'en')` una sola vez. Queda en **14 999 B min+gzip** (idéntico en Node 22 y 26).
-  2. `pnpm api:check` fallaba porque #100 añadió `SpeechEngine.setRate?(rate)` y no regeneró
-     `etc/article-voice.api.md`. Se actualizó con `pnpm api:extract` (1 línea).
-- Estado de verificación: `pnpm verify`, `pnpm api:check`, `pnpm size:esm`,
-  `pnpm test:package`, `pnpm test:a11y` y `pnpm test:e2e` verdes. 29 suites / 417 pruebas.
-- Siguiente paso: #101 (aplicar la velocidad de `moss-server` una sola vez), ya abierto.
-- Riesgo vivo: el margen de RNF-PERF-01/12 es de 1 B. El siguiente cambio en la entrada puede
-  volver a romper `size:esm`; conviene recuperar holgura (ver nextIssue).
-- Nota: `el.closest('[lang]')` no salta un ancestro con `lang` vacío (el bucle anterior sí lo
-  saltaba). Ninguna prueba lo cubre; si RN-10 exige saltarlos, ajustar esa expresión.
+- 2026-12-01 · #105 (constructor). El fallo de `Release` en 018883d era el mismo drift
+  de `etc/article-voice.api.md` que introdujo #100 (`SpeechEngine.setRate?`). Ya está
+  corregido en `main` por #104 (01a27e5): `git show HEAD -- etc/article-voice.api.md`
+  añade `setRate?(rate: number): void;` en `SpeechEngine`, y `pnpm api:extract` deja el
+  árbol limpio (el reporte commiteado coincide con el generado). No hizo falta tocar
+  código ni el CI.
+- Verificación del workflow Release desde HEAD (01a27e5): `pnpm verify` verde (29 suites /
+  417 pruebas), `node --test scripts/publish.test.cjs` 5/5, `pnpm api:check` OK,
+  `pnpm pack` + `npm install` + `import('article-voice')` OK. El paso de publicación es
+  idempotente: 0.2.0 ya está en npm y `v0.2.0` ya existe, así que `scripts/publish.cjs`
+  omite el publish y `changeset git-tag` no crea tags duplicados. Release debería quedar
+  verde en la próxima ejecución sobre `main`.
+- Siguiente paso: re-ejecutar Release en `main` (o empujar este commit, que lo dispara).
+  Si siguiera rojo, mirar el paso concreto de la nueva corrida; las causas descritas
+  (api:check) ya no aplican.
+- Nota: `size:esm` queda en 14 999/15 000 B (holgura de 1 B); recuperar margen está en #106.
+- Nota de entorno: la sesión quedó anclada en `tomatesoft-services`; los archivos canónicos
+  se escribieron en `article-voice/.factory/`.

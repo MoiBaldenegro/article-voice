@@ -198,3 +198,12 @@ Agrega entradas cortas y fechadas; no borres las de otros salvo que ya no sean c
   api:extract` lo regeneró y `api:check` vuelve a verde. Verdes: verify, api:check, size:esm,
   test:package, test:a11y, test:e2e. Nuance: `closest('[lang]')` no salta ancestros con lang vacío
   (el bucle previo sí); ninguna prueba lo cubre.
+
+- 2026-12-01 · #105. Release en 018883d fallaba en `api:check` por el drift de
+  `etc/article-voice.api.md` que dejó #100; #104 ya lo regeneró en `main` (01a27e5), así que
+  `api:check`/`api:extract` son idempotentes al día. Verificado el Release pre-publicación
+  completo (verify 417, publish.test 5, pack+smoke). La publicación de una versión ya
+  existente (0.2.0 + tag v0.2.0) es segura: `scripts/publish.cjs` omite npm publish cuando el
+  registro responde 200 y `changeset git-tag` no duplica tags. Si un issue `factory-ci`
+  reaparece pese a estar verde, comprobar que `.factory/outbox/result.json` se escribió en el
+  proyecto correcto (article-voice), no en el cwd equivocado.
