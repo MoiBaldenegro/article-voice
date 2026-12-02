@@ -207,3 +207,5 @@ Agrega entradas cortas y fechadas; no borres las de otros salvo que ya no sean c
   registro responde 200 y `changeset git-tag` no duplica tags. Si un issue `factory-ci`
   reaparece pese a estar verde, comprobar que `.factory/outbox/result.json` se escribió en el
   proyecto correcto (article-voice), no en el cwd equivocado.
+
+- 2026-12-01 · #101. MossServerEngine siempre solicita speed: 1. La salida PCM aplica la velocidad elegida al audio en reproducción y en cola. La regresión de composición simula un servidor que respeta speed y verifica la duración efectiva a 1,5× y tras cambiar a 0,75×. pnpm verify pasó con 418 pruebas y la entrada ESM quedó en 14 999 B min+gzip.

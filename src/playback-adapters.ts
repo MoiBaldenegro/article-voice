@@ -12,7 +12,6 @@ function createEngine(request: EngineRequest): SpeechEngine {
   if (request.kind === 'moss-server' && request.serverUrl) {
     return new MossServerEngine({
       serverUrl: request.serverUrl,
-      speed: request.rate,
       discoverVoices: true,
     });
   }

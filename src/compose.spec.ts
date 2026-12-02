@@ -200,6 +200,63 @@ describe('composición de <article-voice>', () => {
     }
   });
 
+  it('aplica la velocidad de moss-server una vez, incluso al PCM ya encolado', async () => {
+    const framesAtNormalSpeed = 120;
+    const requestedSpeeds: number[] = [];
+    const fetch = jest.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === 'HEAD') return { status: 200 };
+      if (init?.method === 'GET') return { ok: true, json: async () => ({ voices: ['server'] }) };
+      const { speed } = JSON.parse(String(init?.body)) as { speed: number };
+      requestedSpeeds.push(speed);
+      // El servidor falso acorta o alarga su PCM de 16 bits según el speed del POST.
+      const chunks = [new Uint8Array(2 * Math.round(framesAtNormalSpeed / speed))];
+      return {
+        ok: true,
+        status: 200,
+        body: {
+          getReader: () => ({
+            read: async () => ({ done: chunks.length === 0, value: chunks.shift() }),
+            cancel: async () => undefined,
+          }),
+        },
+      };
+    });
+    const previousFetch = Object.getOwnPropertyDescriptor(globalThis, 'fetch');
+    Object.defineProperty(globalThis, 'fetch', { value: fetch, configurable: true });
+    try {
+      const el = mountReader({
+        'server-url': 'https://voice.example/',
+        target: '.entry-content',
+        rate: '1.5',
+      });
+      const audio = new InMemoryAudioOutput();
+      el.createAudioOutput = () => audio;
+      const renderedFrames = (segmentIndex: number) =>
+        audio.queued
+          .filter((item) => item.segmentIndex === segmentIndex)
+          .reduce((frames, { chunk }) => frames + Math.ceil(chunk.samples.length / audio.rate), 0);
+
+      await el.ready;
+      expect(el.activeEngine?.kind).toBe('moss-server');
+      await el.play();
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      expect(renderedFrames(0)).toBe(framesAtNormalSpeed / 1.5);
+      expect(renderedFrames(1)).toBe(framesAtNormalSpeed / 1.5);
+      audio.finishSegment(0);
+
+      el.rate = 0.75;
+      expect(el.state).toBe('playing');
+      expect(el.progress.segment).toBe(1);
+      expect(renderedFrames(1)).toBe(framesAtNormalSpeed / 0.75);
+      expect(requestedSpeeds).toEqual([1, 1]);
+      audio.finishSegment(1);
+      expect(el.state).toBe('ended');
+    } finally {
+      if (previousFetch) Object.defineProperty(globalThis, 'fetch', previousFetch);
+      else Reflect.deleteProperty(globalThis, 'fetch');
+    }
+  });
+
   it.each([
     { scenario: 'respaldo permitido', fallback: undefined, servedFirstSegment: false },
     { scenario: 'respaldo deshabilitado', fallback: 'none', servedFirstSegment: false },

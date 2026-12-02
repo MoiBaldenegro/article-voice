@@ -30,7 +30,6 @@ export interface MossServerEngineOptions {
   readonly firstPcmTimeoutMs?: number;
   /** Espera máxima de una lectura después del primer PCM, en ms. */
   readonly pcmIdleTimeoutMs?: number;
-  readonly speed?: number;
   readonly sampleRate?: number;
   /** Para pruebas; por defecto el `fetch` global. */
   readonly fetch?: typeof fetch;
@@ -53,7 +52,6 @@ export class MossServerEngine implements SpeechEngine {
   private readonly voicesEndpoint: string;
   private readonly model: string;
   private voiceIds: readonly VoiceId[];
-  private readonly speed: number;
   private readonly sampleRate: number;
   private readonly discoverVoices: boolean;
   private readonly voicesTimeoutMs: number;
@@ -70,7 +68,6 @@ export class MossServerEngine implements SpeechEngine {
     this.voicesEndpoint = new URL('v1/audio/voices', root).href;
     this.model = options.model ?? DEFAULT_MODEL;
     this.voiceIds = (options.voices ?? ['default']).map((v) => VoiceId.of(v));
-    this.speed = options.speed ?? 1;
     this.sampleRate = options.sampleRate ?? DEFAULT_SAMPLE_RATE;
     this.discoverVoices = options.discoverVoices ?? false;
     this.voicesTimeoutMs = options.voicesTimeoutMs ?? 1500;
@@ -118,7 +115,8 @@ export class MossServerEngine implements SpeechEngine {
             input: text,
             voice: voice.value,
             response_format: 'pcm',
-            speed: this.speed,
+            // La salida PCM aplica la velocidad elegida, incluso al audio ya encolado.
+            speed: 1,
           }),
           signal: ac.signal,
           redirect: 'error',
